@@ -6,8 +6,12 @@ use App\Models\Empresa;
 use App\Models\IntentoPago;
 use CfdiUtils\Certificado\Certificado;
 use CfdiUtils\CfdiCreator40;
+use CfdiUtils\XmlResolver\XmlResolver;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
+use Throwable;
 
 class Cfdi40XmlBuilder
 {
@@ -64,7 +68,7 @@ class Cfdi40XmlBuilder
             'MetodoPago' => (string) ($invoice['metodo_pago'] ?? 'PUE'),
             'FormaPago' => $formaPago,
             'LugarExpedicion' => (string) ($issuer['codigo_postal'] ?? ''),
-        ], $certificate);
+        ], $certificate, $this->satXmlResolver());
 
         $comprobante = $creator->comprobante();
         $comprobante->addEmisor([
@@ -104,5 +108,40 @@ class Cfdi40XmlBuilder
         }
 
         return $creator->asXml();
+    }
+
+    private function satXmlResolver(): XmlResolver
+    {
+        $path = storage_path('app/private/cfdi/sat-resources');
+        if (File::isDirectory($path)) {
+            return new XmlResolver($path);
+        }
+
+        $temporaryPath = $path . '-' . Str::uuid();
+
+        try {
+            if (!File::makeDirectory($temporaryPath, 0750, true, true)) {
+                throw new RuntimeException('No se pudo crear el directorio temporal de recursos del SAT.');
+            }
+
+            $resolver = new XmlResolver($temporaryPath);
+            $resolver->resolveCadenaOrigenLocation('4.0');
+            $resolver->resolve('http://www.sat.gob.mx/sitio_internet/cfd/4/cfdv40.xsd');
+
+            // Publish both resources and their dependencies together.
+            if (!File::moveDirectory($temporaryPath, $path) && !File::isDirectory($path)) {
+                throw new RuntimeException('No se pudo guardar la caché de recursos del SAT.');
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+
+            throw new RuntimeException('No se pudieron preparar los recursos del SAT para generar la factura. Intenta de nuevo más tarde.', 0, $exception);
+        } finally {
+            if (File::isDirectory($temporaryPath)) {
+                File::deleteDirectory($temporaryPath);
+            }
+        }
+
+        return new XmlResolver($path);
     }
 }

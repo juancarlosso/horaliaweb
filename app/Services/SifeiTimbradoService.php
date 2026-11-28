@@ -5,6 +5,7 @@ namespace App\Services;
 use DHF\Sifei\Ws\Soap\SifeiTimbradoService as SifeiSoapClient;
 use DHF\Sifei\Ws\Soap\Timbrado\getCFDI;
 use DHF\Sifei\Ws\Soap\Timbrado\SifeiException as SifeiSoapException;
+use DOMDocument;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use SoapFault;
@@ -56,6 +57,7 @@ class SifeiTimbradoService
                 ->setSerie('')
                 ->setArchivoXMLZip($xml);
 
+            $this->logStampRequest($request, $facturaId, $mode);
             $response = $client->getCFDI($request);
             $zipBytes = $response?->getReturn();
         } catch (SoapFault $exception) {
@@ -90,6 +92,34 @@ class SifeiTimbradoService
         }
 
         return $this->extractStampedXml($zipBytes, $facturaId, $folio, [$user, $password, $equipmentId]);
+    }
+
+    private function logStampRequest(getCFDI $request, ?int $facturaId, string $mode): void
+    {
+        $document = new DOMDocument();
+        if (!$document->loadXML($request->getArchivoXMLZip(), LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
+            Log::warning('SIFEI: no se pudo leer el XML para el diagnóstico previo al envío.', ['factura_id' => $facturaId]);
+
+            return;
+        }
+
+        $comprobante = $document->documentElement;
+        $receiver = $document->getElementsByTagNameNS('http://www.sat.gob.mx/cfd/4', 'Receptor')->item(0);
+
+        Log::info('SIFEI: datos del CFDI antes del envío.', [
+            'factura_id' => $facturaId,
+            'modo' => $mode,
+            'serie' => $comprobante?->getAttribute('Serie'),
+            'folio' => $comprobante?->getAttribute('Folio'),
+            'serie_soap' => $request->getSerie(),
+            'receptor' => [
+                'Rfc' => $receiver?->getAttribute('Rfc'),
+                'Nombre' => $receiver?->getAttribute('Nombre'),
+                'DomicilioFiscalReceptor' => $receiver?->getAttribute('DomicilioFiscalReceptor'),
+                'RegimenFiscalReceptor' => $receiver?->getAttribute('RegimenFiscalReceptor'),
+                'UsoCFDI' => $receiver?->getAttribute('UsoCFDI'),
+            ],
+        ]);
     }
 
     private function extractStampedXml(string $zipBytes, ?int $facturaId, ?int $folio, array $secrets): string

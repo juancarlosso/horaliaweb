@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Services\Cfdi40XmlBuilder;
 use DHF\Sifei\Ws\Soap\SifeiTimbradoService as SifeiSoapClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Mockery;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunInSeparateProcess;
@@ -125,7 +126,13 @@ class PaymentInvoiceScreenTest extends TestCase
             'services.sifei.modo' => 'pruebas',
             'services.sifei.url_timbrar' => 'https://devcfdi.sifei.com.mx:8443/SIFEI33/SIFEI?wsdl',
         ]);
-        $this->mock(Cfdi40XmlBuilder::class)->shouldReceive('build')->once()->andReturn('<test/>');
+        Log::spy();
+        $xml = <<<'XML'
+            <cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Serie="H" Folio="1001" Sello="sello-de-prueba">
+                <cfdi:Receptor Rfc="AAA010101AAA" Nombre="RECEPTOR FICTICIO ÑÓ" DomicilioFiscalReceptor="01234" RegimenFiscalReceptor="601" UsoCFDI="G03"/>
+            </cfdi:Comprobante>
+            XML;
+        $this->mock(Cfdi40XmlBuilder::class)->shouldReceive('build')->once()->andReturn($xml);
         Mockery::mock('overload:' . SifeiSoapClient::class)->shouldReceive('getCFDI')->once()->andThrow(
             new SoapFault('S:Server', 'SifeiException', null, (object) [
                 'SifeiException' => (object) [
@@ -149,6 +156,20 @@ class PaymentInvoiceScreenTest extends TestCase
             'estado' => 'rechazada',
             'codigo_error' => 'SIFEI_RECHAZADA',
             'uuid' => null,
+        ]);
+        Log::shouldHaveReceived('info')->once()->with('SIFEI: datos del CFDI antes del envío.', [
+            'factura_id' => 1,
+            'modo' => 'pruebas',
+            'serie' => 'H',
+            'folio' => '1001',
+            'serie_soap' => '',
+            'receptor' => [
+                'Rfc' => 'AAA010101AAA',
+                'Nombre' => 'RECEPTOR FICTICIO ÑÓ',
+                'DomicilioFiscalReceptor' => '01234',
+                'RegimenFiscalReceptor' => '601',
+                'UsoCFDI' => 'G03',
+            ],
         ]);
     }
 

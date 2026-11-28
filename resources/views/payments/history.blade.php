@@ -51,7 +51,7 @@
         </form>
         @if($payments->count())
             <div class="table-wrap"><table class="bs-table hover" data-datatable="{{ config('constantes.itemsPorPagina') }}">
-                <thead><tr><th>Folio</th><th>Fecha y hora</th><th>Empresa</th><th>Concepto</th><th>Importe</th><th>Estado</th><th class="no-search">Acciones</th></tr></thead>
+                <thead><tr><th>Folio</th><th>Fecha y hora</th><th>Empresa</th><th>Importe</th><th>Estado</th><th class="no-search">Acciones</th></tr></thead>
                 <tbody>@foreach($payments as $payment)
                     @php($statusClass = $payment->resultado === 'exitoso' ? 'success' : ($payment->resultado === 'fallido' ? 'failed' : 'pending'))
                     @php($statusLabel = $payment->resultado === 'exitoso' ? 'Exitoso' : ($payment->resultado === 'fallido' ? 'Rechazado' : 'Pendiente'))
@@ -59,7 +59,6 @@
                         <td>{{ $payment->resultado === 'exitoso' ? ($payment->folio ?: '—') : '—' }}</td>
                         <td data-order="{{ $payment->intentado_en?->format('Y-m-d H:i:s') }}">{{ $payment->intentado_en?->format('d/m/Y H:i') ?? '—' }}</td>
                         <td>{{ $payment->empresa?->nombre ?: 'Empresa #' . $payment->empresa_id }}</td>
-                        <td>{{ $payment->conceptoVisible() }}</td>
                         <td data-order="{{ $payment->cantidad }}">${{ number_format((float) $payment->cantidad, 2) }} {{ strtoupper($payment->moneda) }}</td>
                         <td><span class="payment-status {{ $statusClass }}">{{ $statusLabel }}</span></td>
                         <td style="white-space:nowrap">

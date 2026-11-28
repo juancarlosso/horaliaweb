@@ -127,7 +127,8 @@ class PaymentHistoryAccessTest extends TestCase
             ->assertSee('value="2026-10-01"', false)
             ->assertSee('value="2026-10-08"', false)
             ->assertSee('HRL-F12345')
-            ->assertSee('SUSCRIPCIÓN HORALIA')
+            ->assertDontSee('<th>Concepto</th>', false)
+            ->assertDontSee('SUSCRIPCIÓN HORALIA')
             ->assertDontSee('HRL-E12345');
 
         $this->get(route('payment-history.show', $payment->id))

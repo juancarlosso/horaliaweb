@@ -162,7 +162,11 @@ class PaymentInvoiceIssuingService
 
         $invoice->forceFill([
             'estado' => $requiresReview ? 'requiere_revision' : 'rechazada',
-            'codigo_error' => $exception instanceof SifeiStampException ? 'SIFEI_RESULTADO_NO_CONFIRMADO' : 'FACTURA_NO_GENERADA',
+            'codigo_error' => match (true) {
+                $requiresReview => 'SIFEI_RESULTADO_NO_CONFIRMADO',
+                $exception instanceof SifeiStampException => 'SIFEI_RECHAZADA',
+                default => 'FACTURA_NO_GENERADA',
+            },
             'mensaje_error' => mb_substr($exception->getMessage(), 0, 2000),
         ])->save();
     }

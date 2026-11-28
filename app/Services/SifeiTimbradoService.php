@@ -4,6 +4,7 @@ namespace App\Services;
 
 use DHF\Sifei\Ws\Soap\SifeiTimbradoService as SifeiSoapClient;
 use DHF\Sifei\Ws\Soap\Timbrado\getCFDI;
+use DHF\Sifei\Ws\Soap\Timbrado\SifeiException as SifeiSoapException;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use SoapFault;
@@ -58,7 +59,10 @@ class SifeiTimbradoService
             $response = $client->getCFDI($request);
             $zipBytes = $response?->getReturn();
         } catch (SoapFault $exception) {
-            $providerError = $exception->detail?->SifeiException?->error;
+            $detail = $exception->detail?->SifeiException ?? null;
+            $providerError = $detail instanceof SifeiSoapException ? $detail->getError() : ($detail->error ?? null);
+            $providerCode = $detail instanceof SifeiSoapException ? $detail->getCodigo() : ($detail->codigo ?? null);
+            $providerCode = is_scalar($providerCode) ? trim((string) $providerCode) : '';
             $diagnostic = $this->safeDiagnostic(
                 is_scalar($providerError) ? (string) $providerError : $exception->getMessage(),
                 [$user, $password, $equipmentId],
@@ -67,8 +71,16 @@ class SifeiTimbradoService
                 'factura_id' => $facturaId,
                 'folio' => $folio,
                 'fault_code' => $this->safeDiagnostic((string) $exception->faultcode, [$user, $password, $equipmentId]),
+                'codigo_sifei' => $this->safeDiagnostic($providerCode, [$user, $password, $equipmentId]),
                 'detalle' => $diagnostic,
             ]);
+
+            if (in_array($providerCode, ['CFDI40145', '40145'], true)
+                || (is_string($providerError) && str_starts_with(mb_strtolower(trim($providerError), 'UTF-8'),
+                    'el campo nombre del receptor, debe pertenecer al nombre asociado al rfc'))) {
+                throw new SifeiStampException('SIFEI rechazó la factura porque el nombre del receptor no coincide con su RFC. Corrige el nombre según su Constancia de Situación Fiscal y vuelve a intentar.', false, $exception);
+            }
+
             throw new SifeiStampException('SIFEI no confirmó el resultado del timbrado. El intento quedó bloqueado para evitar emitir un duplicado.', true, $exception);
         }
 

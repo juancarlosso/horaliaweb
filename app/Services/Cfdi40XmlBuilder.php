@@ -76,7 +76,7 @@ class Cfdi40XmlBuilder
         ]);
         $comprobante->addReceptor([
             'Rfc' => strtoupper(trim((string) $company->rfc)),
-            'Nombre' => trim((string) $company->razon_social),
+            'Nombre' => mb_strtoupper(trim((string) $company->razon_social), 'UTF-8'),
             'DomicilioFiscalReceptor' => trim((string) $company->domicilio_codigo_postal),
             'RegimenFiscalReceptor' => (string) $company->regimen_fiscal,
             'UsoCFDI' => $usoCfdi,

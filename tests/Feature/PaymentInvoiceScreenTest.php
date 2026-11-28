@@ -5,7 +5,13 @@ namespace Tests\Feature;
 use App\Models\Empresa;
 use App\Models\IntentoPago;
 use App\Models\User;
+use App\Services\Cfdi40XmlBuilder;
+use DHF\Sifei\Ws\Soap\SifeiTimbradoService as SifeiSoapClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Mockery;
+use PHPUnit\Framework\Attributes\PreserveGlobalState;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
+use SoapFault;
 use Tests\TestCase;
 
 class PaymentInvoiceScreenTest extends TestCase
@@ -105,6 +111,45 @@ class PaymentInvoiceScreenTest extends TestCase
 
         $payment->forceFill(['intentado_en' => '2026-10-09 10:00:00', 'factura' => 1])->save();
         $this->get(route('payment-history.invoice', $payment->id))->assertNotFound();
+    }
+
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function test_invoice_screen_shows_the_confirmed_receiver_name_rejection(): void
+    {
+        [$administrator, , $payment] = $this->eligiblePayment();
+        config([
+            'services.sifei.usuario' => 'test-user',
+            'services.sifei.password' => 'test-password',
+            'services.sifei.id_equipo' => 'test-equipment',
+            'services.sifei.modo' => 'pruebas',
+            'services.sifei.url_timbrar' => 'https://devcfdi.sifei.com.mx:8443/SIFEI33/SIFEI?wsdl',
+        ]);
+        $this->mock(Cfdi40XmlBuilder::class)->shouldReceive('build')->once()->andReturn('<test/>');
+        Mockery::mock('overload:' . SifeiSoapClient::class)->shouldReceive('getCFDI')->once()->andThrow(
+            new SoapFault('S:Server', 'SifeiException', null, (object) [
+                'SifeiException' => (object) [
+                    'error' => 'El campo Nombre del receptor, debe pertenecer al nombre asociado al RFC registrado en el campo Rfc del Receptor.',
+                ],
+            ]),
+        );
+
+        $this->actingAs($administrator)
+            ->followingRedirects()
+            ->post(route('payment-history.invoice.store', $payment->id), [
+                'uso_cfdi' => 'G03',
+                'forma_pago_sat' => '04',
+                'correo_facturacion' => 'facturacion@example.com',
+            ])
+            ->assertOk()
+            ->assertSee('SIFEI rechazó la factura porque el nombre del receptor no coincide con su RFC.');
+
+        $this->assertDatabaseHas('facturas', [
+            'intento_pago_id' => $payment->id,
+            'estado' => 'rechazada',
+            'codigo_error' => 'SIFEI_RECHAZADA',
+            'uuid' => null,
+        ]);
     }
 
     private function eligiblePayment(): array

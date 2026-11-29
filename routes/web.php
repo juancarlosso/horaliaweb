@@ -10,6 +10,8 @@ use App\Http\Controllers\CompanyRegistrationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepartamentoController;
 use App\Http\Controllers\EmpresaController;
+use App\Http\Controllers\EmpresaDocumentoController;
+use App\Http\Controllers\PerfilDocumentosController;
 use App\Http\Controllers\FestivoEmpresaController;
 use App\Http\Controllers\FestivoOficialController;
 use App\Http\Controllers\HorarioEmpresaController;
@@ -90,6 +92,18 @@ Route::middleware(['auth', EnsureActiveLinkedPersonal::class])->group(function (
     Route::post('/home/admin/transferencias/{transferencia}/revisar', [TransferenciaPagoController::class, 'review'])->whereNumber('transferencia')->name('transferencias.admin.review');
     Route::get('/mi-perfil', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/mi-perfil', [ProfileController::class, 'update'])->name('profile.update');
+    Route::get('/mi-perfil/pin-checador', [ProfileController::class, 'pinChecador'])->name('profile.pin-checador');
+    Route::get('/mis-datos', fn () => redirect()->route('profile.edit'))->name('mis-datos.index');
+
+    // Los enlaces anteriores siguen pasando por las mismas comprobaciones de acceso.
+    foreach (['mi-perfil/documentos' => 'profile.documentos.', 'mis-datos' => 'mis-datos.'] as $prefix => $name) {
+        Route::prefix($prefix)->name($name)->controller(PerfilDocumentosController::class)->group(function () {
+            Route::get('/institucionales/{documento}/{accion}', 'institucional')->whereNumber('documento')->whereIn('accion', ['ver', 'descargar'])->name('institucional');
+            Route::get('/personales/{documento}/{accion}', 'documentoPersonal')->whereNumber('documento')->whereIn('accion', ['ver', 'descargar'])->name('personal');
+            Route::get('/puesto/{puesto}/{accion}', 'descripcion')->whereNumber('puesto')->whereIn('accion', ['ver', 'descargar'])->name('puesto');
+        });
+    }
+
     Route::get('/mi-perfil/cambiar-contrasena', [ProfileController::class, 'editPassword'])->name('profile.password.edit');
     Route::put('/mi-perfil/cambiar-contrasena', [ProfileController::class, 'updatePassword'])->name('profile.password.update');
     Route::get('/mi-perfil/metodos-de-pago', [PaymentMethodController::class, 'index'])->name('payment-methods.index');
@@ -118,6 +132,12 @@ Route::middleware(['auth', EnsureActiveLinkedPersonal::class])->group(function (
     Route::get('/home/empresas/{empresa}/edit', [EmpresaController::class, 'edit'])->whereNumber('empresa')->name('empresas.edit');
     Route::put('/home/empresas/{empresa}', [EmpresaController::class, 'update'])->whereNumber('empresa')->name('empresas.update');
     Route::delete('/home/empresas/{empresa}', [EmpresaController::class, 'destroy'])->whereNumber('empresa')->name('empresas.destroy');
+    Route::prefix('home/empresas/{empresa}/documentos')->where(['empresa' => '[0-9]+'])
+        ->name('empresas.documentos.')->controller(EmpresaDocumentoController::class)->group(function () {
+            Route::post('/', 'guardar')->middleware('throttle:20,1')->name('store');
+            Route::get('/{documento}/{accion}', 'archivo')->whereNumber('documento')->whereIn('accion', ['ver', 'descargar'])->name('archivo');
+            Route::delete('/{documento}', 'eliminar')->whereNumber('documento')->name('destroy');
+        });
     Route::get('/home/centros-de-trabajo', [CentroController::class, 'index'])->name('centros.index');
     Route::get('/home/centros-de-trabajo/create', [CentroController::class, 'create'])->name('centros.create');
     Route::post('/home/centros-de-trabajo', [CentroController::class, 'store'])->name('centros.store');
@@ -135,6 +155,8 @@ Route::middleware(['auth', EnsureActiveLinkedPersonal::class])->group(function (
     Route::post('/home/puestos', [PuestoController::class, 'store'])->name('puestos.store');
     Route::get('/home/puestos/{puesto}/edit', [PuestoController::class, 'edit'])->whereNumber('puesto')->name('puestos.edit');
     Route::put('/home/puestos/{puesto}', [PuestoController::class, 'update'])->whereNumber('puesto')->name('puestos.update');
+    Route::get('/home/puestos/{puesto}/descripcion/{accion}', [PuestoController::class, 'descripcion'])
+        ->whereNumber('puesto')->whereIn('accion', ['ver', 'descargar'])->name('puestos.descripcion');
     Route::delete('/home/puestos/{puesto}', [PuestoController::class, 'destroy'])->whereNumber('puesto')->name('puestos.destroy');
     Route::get('/home/horarios', [HorarioEmpresaController::class, 'index'])->name('horarios.index');
     Route::get('/home/horarios/create', [HorarioEmpresaController::class, 'create'])->name('horarios.create');
@@ -172,6 +194,8 @@ Route::middleware(['auth', EnsureActiveLinkedPersonal::class])->group(function (
     Route::post('/home/personal/{personal}/documentos', [PersonalDocumentoController::class, 'store'])->whereNumber('personal')->middleware('throttle:20,1')->name('personal.documentos.store');
     Route::get('/home/personal/{personal}/documentos/{documento}', [PersonalDocumentoController::class, 'show'])->whereNumber('personal')->whereNumber('documento')->name('personal.documentos.show');
     Route::get('/home/personal/{personal}/documentos/{documento}/descargar', [PersonalDocumentoController::class, 'download'])->whereNumber('personal')->whereNumber('documento')->name('personal.documentos.download');
+    Route::patch('/home/personal/{personal}/documentos/{documento}/visibilidad', [PersonalDocumentoController::class, 'visibilidad'])
+        ->whereNumber('personal')->whereNumber('documento')->name('personal.documentos.visibilidad');
     Route::delete('/home/personal/{personal}/documentos/{documento}', [PersonalDocumentoController::class, 'destroy'])->whereNumber('personal')->whereNumber('documento')->name('personal.documentos.destroy');
     Route::post('/home/personal/{personal}/asignar-contrasena', [PersonalController::class, 'assignPassword'])->whereNumber('personal')->name('personal.password.assign');
     Route::post('/home/personal/{personal}/regenerar-contrasena', [PersonalController::class, 'regeneratePassword'])->whereNumber('personal')->name('personal.password.regenerate');

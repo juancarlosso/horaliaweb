@@ -4085,6 +4085,11 @@
   cursor: pointer;
 }
 
+.bs-table.hover.documentos-institucionales tbody tr:hover td {
+  background: var(--color-primary-light);
+  cursor: default;
+}
+
 .bs-table.dark-head th {
   background: #13142B;
   color: rgba(255, 255, 255, 0.85);

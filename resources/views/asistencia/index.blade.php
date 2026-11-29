@@ -112,8 +112,8 @@
                 <div class="attendance-live-clock" id="attendance-live-clock" data-now="{{ now('UTC')->toIso8601String() }}" data-timezone="{{ $attendanceTimezone }}" style="visibility:hidden"></div>
                 <div class="attendance-live-date" id="attendance-live-date" style="visibility:hidden"></div>
                 <div class="attendance-check-actions">
-                    <button class="attendance-check-button is-entry" type="button" @if($canMarkEntry) data-open-attendance data-kind="entrada" data-url="{{ route('asistencia.entrada') }}" @else disabled title="{{ $entryUnavailableReason }}" @endif><i class="{{ config('constantes.tipo_iconos') }} fa-right-to-bracket" aria-hidden="true"></i> Registrar entrada</button>
-                    <button class="attendance-check-button is-exit" type="button" @if($canMarkExit) data-open-attendance data-kind="salida" data-url="{{ route('asistencia.salida') }}" @else disabled title="{{ $exitUnavailableReason }}" @endif><i class="{{ config('constantes.tipo_iconos') }} fa-right-from-bracket" aria-hidden="true"></i> Registrar salida</button>
+                    <button class="attendance-check-button is-entry" type="button" @if($canMarkEntry) data-open-attendance data-kind="entrada" data-request-location="{{ $requestEntryLocation ? '1' : '0' }}" data-url="{{ route('asistencia.entrada') }}" @else disabled title="{{ $entryUnavailableReason }}" @endif><i class="{{ config('constantes.tipo_iconos') }} fa-right-to-bracket" aria-hidden="true"></i> Registrar entrada</button>
+                    <button class="attendance-check-button is-exit" type="button" @if($canMarkExit) data-open-attendance data-kind="salida" data-request-location="{{ $requestExitLocation ? '1' : '0' }}" data-url="{{ route('asistencia.salida') }}" @else disabled title="{{ $exitUnavailableReason }}" @endif><i class="{{ config('constantes.tipo_iconos') }} fa-right-from-bracket" aria-hidden="true"></i> Registrar salida</button>
                 </div>
                 <div class="attendance-today-log">
                     <div class="attendance-today-log-title">{{ $overnightAttendance && !$todayAttendance ? 'Jornada iniciada el ' . $overnightAttendance->fecha->format('d/m/Y') : 'Registro de hoy' }}</div>
@@ -149,10 +149,11 @@
             @csrf
             <input id="attendance-camera-latitude" type="hidden">
             <input id="attendance-camera-longitude" type="hidden">
+            <input id="attendance-camera-accuracy" name="precision" type="hidden">
             <input id="attendance-camera-photo" type="hidden">
             <div class="modal-header"><h2 class="modal-title fs-5" id="attendance-camera-title">Registrar asistencia</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
             <div class="modal-body">
-                <p class="mb-3" id="attendance-camera-instructions">Toma una foto para confirmar tu asistencia. También obtendremos tu ubicación.</p>
+                <p class="mb-3" id="attendance-camera-instructions">Toma una foto para confirmar tu asistencia.</p>
                 <div class="attendance-camera-frame">
                     <video id="attendance-camera-video" class="attendance-camera-video" autoplay muted playsinline></video>
                     <div class="attendance-camera-processing" id="attendance-camera-processing" hidden><span class="attendance-camera-spinner" aria-hidden="true"></span><span id="attendance-camera-processing-text" role="status">Activando la cámara…</span></div>
@@ -275,14 +276,16 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
+    let requestLocation = false;
     document.querySelectorAll('[data-open-attendance]').forEach(function (button) {
         button.addEventListener('click', function () {
             currentKind = button.dataset.kind;
+            requestLocation = button.dataset.requestLocation === '1';
             const isEntry = currentKind === 'entrada';
             document.getElementById('attendance-camera-title').textContent = isEntry ? 'Registrar entrada' : 'Registrar salida';
-            document.getElementById('attendance-camera-instructions').textContent = isEntry
-                ? 'Toma una foto para confirmar tu entrada. También obtendremos tu ubicación.'
-                : 'Toma una foto para confirmar tu salida. También obtendremos tu ubicación.';
+            document.getElementById('attendance-camera-instructions').textContent =
+                'Toma una foto para confirmar tu ' + currentKind + '.' +
+                (requestLocation ? ' También obtendremos tu ubicación.' : '');
             cameraForm.action = button.dataset.url;
             document.getElementById('attendance-camera-latitude').name = isEntry ? 'latitud' : 'latitud_salida';
             document.getElementById('attendance-camera-longitude').name = isEntry ? 'longitud' : 'longitud_salida';
@@ -294,6 +297,7 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('attendance-camera-latitude').value = '';
             document.getElementById('attendance-camera-longitude').value = '';
             document.getElementById('attendance-camera-photo').value = '';
+            document.getElementById('attendance-camera-accuracy').value = '';
             cameraModal.show();
         });
     });
@@ -316,21 +320,18 @@ document.addEventListener('DOMContentLoaded', function () {
         errorMessage.hidden = true;
         const savePhotoAndLocate = function (photoData) {
             document.getElementById('attendance-camera-photo').value = photoData || '';
-            const submitAttendance = function (hasLocation) {
-                const missing = [];
-                if (cameraUnavailable || !photoData) missing.push('cámara');
-                if (!hasLocation) missing.push('geolocalización');
-                const send = function () {
-                    hideLoading();
-                    stopCamera();
-                    cameraForm.submit();
-                };
-                if (!missing.length) return send();
+            const send = function () {
+                hideLoading();
+                stopCamera();
+                cameraForm.submit();
+            };
+            const submitAttendance = function () {
+                if (!cameraUnavailable && photoData) return send();
                 hideLoading();
                 Swal.fire({
                     icon: 'warning',
                     title: 'Permisos no activados',
-                    text: 'No tienes activados los permisos de ' + missing.join(' y ') + ', se enviará tu asistencia sin esos datos. ¿Deseas continuar?',
+                    text: 'No tienes activado el permiso de cámara. Se enviará tu asistencia sin fotografía. ¿Deseas continuar?',
                     showCancelButton: true,
                     confirmButtonText: 'Sí, continuar',
                     cancelButtonText: 'Cancelar',
@@ -342,13 +343,19 @@ document.addEventListener('DOMContentLoaded', function () {
                     else setBusy(false);
                 });
             };
-            if (!navigator.geolocation) return submitAttendance(false);
+            if (!requestLocation) return submitAttendance();
+            const locationUnavailable = function () {
+                document.getElementById('attendance-camera-photo').value = '';
+                send();
+            };
+            if (!navigator.geolocation) return locationUnavailable();
             showLoading('Obteniendo ubicación…');
             navigator.geolocation.getCurrentPosition(function (position) {
                 document.getElementById('attendance-camera-latitude').value = position.coords.latitude;
                 document.getElementById('attendance-camera-longitude').value = position.coords.longitude;
-                submitAttendance(true);
-            }, function () { submitAttendance(false); }, {enableHighAccuracy:true,timeout:15000,maximumAge:0});
+                document.getElementById('attendance-camera-accuracy').value = position.coords.accuracy ?? '';
+                submitAttendance();
+            }, locationUnavailable, {enableHighAccuracy:true,timeout:15000,maximumAge:0});
         };
 
         if (cameraStream && video.videoWidth && video.videoHeight) {

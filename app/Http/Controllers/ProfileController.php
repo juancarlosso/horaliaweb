@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Helper\Wasabi;
 use App\Models\Personal;
-use App\Support\HoraliaTimezones;
+use App\Services\PerfilPersonalService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -13,36 +13,29 @@ use Throwable;
 
 class ProfileController extends Controller
 {
-    private const WORK_DAYS = [
-        1 => 'Lunes',
-        2 => 'Martes',
-        3 => 'Miércoles',
-        4 => 'Jueves',
-        5 => 'Viernes',
-        6 => 'Sábado',
-        7 => 'Domingo',
-    ];
-
-    public function edit(Request $request)
+    public function edit(Request $request, PerfilPersonalService $perfil)
     {
-        $user = $request->user()->load([
-            'personal.empresa',
-            'personal.centro',
-            'personal.departamento',
-            'personal.puesto',
-            'personal.horarios.horarioEmpresa',
-        ]);
-        $personal = $user->personal;
+        $user = $request->user();
+        $isEmployeeProfile = (int) $user->profile === 3;
+        $personal = $perfil->personalDe($user) ?? ($isEmployeeProfile ? $user->personal : null);
+        $datos = $personal ? $perfil->datos($personal) : [];
 
-        return view('profile.edit', [
+        return view('profile.edit', $datos + [
             'user' => $user,
-            'personal' => $personal,
-            'workDays' => self::WORK_DAYS,
-            'timezoneLabels' => HoraliaTimezones::mexicoOptions(),
-            'isEmployeeProfile' => (int) $user->profile === 3,
+            'personal' => null,
+            'isEmployeeProfile' => $isEmployeeProfile,
             'avatarUrl' => $user->avatarUrl(),
             'navigation' => DashboardController::navigation(),
-            'activeSection' => null,
+        ]);
+    }
+
+    public function pinChecador(Request $request)
+    {
+        $personal = $request->user()->personal;
+        abort_unless($personal?->activo && filled($personal->pin), 404);
+
+        return response()->json(['pin' => (string) $personal->pin], 200, [
+            'Cache-Control' => 'private, no-store',
         ]);
     }
 

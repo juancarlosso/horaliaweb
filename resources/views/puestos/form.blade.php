@@ -16,7 +16,7 @@
     <div class="card-hr">
         <div class="card-hd catalog-form-card-heading"><div><h1 class="card-title-hr">Información del puesto</h1><p class="card-subtitle-hr">Los campos marcados con * son obligatorios.</p></div><a class="btn-hr btn-outline-hr catalog-form-back" href="{{ route('puestos.index', $puesto->empresa_id ? ['empresa_id' => $puesto->empresa_id] : []) }}"><i class="{{ config('constantes.tipo_iconos') }} fa-arrow-left" aria-hidden="true"></i> Regresar</a></div>
         <div class="card-bd">
-            <form method="POST" action="{{ $isEdit ? route('puestos.update', $puesto) : route('puestos.store') }}">
+            <form method="POST" action="{{ $isEdit ? route('puestos.update', $puesto) : route('puestos.store') }}" enctype="multipart/form-data">
                 @csrf @if($isEdit) @method('PUT') @endif
                 <div class="row g-3">
                     <div class="col-lg-5 col-md-6">
@@ -40,6 +40,26 @@
                         </select>
                         @error('activo')<span class="catalog-field-error">{{ $message }}</span>@enderror
                     </div>
+                </div>
+                <div class="mt-3">
+                    <label class="form-label-hr" for="puesto-descripcion-pdf">Descripción del puesto (PDF)</label>
+                    <input class="hr-input" id="puesto-descripcion-pdf" type="file" name="archivo" accept=".pdf,application/pdf" aria-describedby="puesto-descripcion-ayuda">
+                    <small class="form-text" id="puesto-descripcion-ayuda">Opcional. Máximo {{ number_format(config('filesystems.personal_document_max_kb', 10240) / 1024, 0) }} MB.</small>
+                    @error('archivo')<span class="catalog-field-error">{{ $message }}</span>@enderror
+                    @if($puesto->descripcion_pdf_ruta)
+                        <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                            <span class="text-break">{{ $puesto->descripcion_pdf_nombre }}</span>
+                            @include('documentos.acciones', [
+                                'nombre' => $puesto->descripcion_pdf_nombre,
+                                'ver' => route('puestos.descripcion', [$puesto, 'ver']),
+                                'descargar' => route('puestos.descripcion', [$puesto, 'descargar']),
+                            ])
+                        </div>
+                        <label class="form-check mt-2">
+                            <input class="form-check-input" type="checkbox" name="quitar_descripcion" value="1" @checked(old('quitar_descripcion'))>
+                            Eliminar descripción adjunta
+                        </label>
+                    @endif
                 </div>
                 <div class="catalog-form-actions">
                     <button class="btn-hr btn-primary-hr" type="submit"><i class="{{ config('constantes.tipo_iconos') }} fa-floppy-disk" aria-hidden="true"></i> {{ $isEdit ? 'Guardar cambios' : 'Guardar puesto' }}</button>

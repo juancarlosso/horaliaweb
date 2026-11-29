@@ -217,6 +217,7 @@ class AppAttendanceTest extends TestCase
     {
         $this->travelTo('2026-07-06 09:00:00 America/Mexico_City');
         [$user, $company] = $this->administrator();
+        $company->update(['restringir_checadas_fuera_rango' => true]);
         $center = Centro::query()->create([
             'empresa_id' => $company->id, 'nombre' => 'Sin GPS', 'activo' => true,
             'geolocalizacion' => 'Constitucion y ramon figueroa',

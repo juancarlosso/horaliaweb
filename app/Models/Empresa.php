@@ -41,6 +41,7 @@ class Empresa extends Model
         'telefono',
         'minutos_tolerancia_entrada',
         'metros_distancia_entrada',
+        'restringir_checadas_fuera_rango',
         'incluir_pausas_tiempo_trabajado',
         'logo',
         'activa',
@@ -57,6 +58,7 @@ class Empresa extends Model
         return [
             'minutos_tolerancia_entrada' => 'integer',
             'metros_distancia_entrada' => 'integer',
+            'restringir_checadas_fuera_rango' => 'boolean',
             'incluir_pausas_tiempo_trabajado' => 'boolean',
             'activa' => 'boolean',
             'precio' => 'decimal:2',
@@ -84,6 +86,11 @@ class Empresa extends Model
     public function departamentos()
     {
         return $this->hasMany(Departamento::class);
+    }
+
+    public function documentosInstitucionales()
+    {
+        return $this->hasMany(EmpresaDocumento::class);
     }
 
     public function puestos()

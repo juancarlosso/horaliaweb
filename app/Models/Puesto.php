@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Puesto extends Model
 {
-    protected $fillable = ['nombre', 'activo', 'empresa_id'];
+    protected $fillable = ['nombre', 'activo', 'empresa_id', 'descripcion_pdf_ruta', 'descripcion_pdf_nombre'];
 
     protected function casts(): array
     {

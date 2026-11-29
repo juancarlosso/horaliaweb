@@ -59,6 +59,7 @@ class AttendanceOptionalEvidenceTest extends TestCase
     {
         [$personal, $user] = $this->employee();
         $this->travelTo('2026-07-06 09:00:00 America/Mexico_City');
+        $personal->empresa->update(['restringir_checadas_fuera_rango' => true]);
         $personal->centro->update(['geolocalizacion' => 'Constitucion y ramon figueroa']);
         $token = str_repeat('t', 64);
         ChecadorSesion::query()->create([

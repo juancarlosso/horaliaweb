@@ -233,10 +233,56 @@
                     <div class="col-12" id="custom-document-name" hidden><label class="form-label-hr" for="nombre_personalizado">Nombre personalizado *</label><input class="hr-input" id="nombre_personalizado" name="nombre_personalizado" maxlength="255"></div>
                     <div class="col-lg-5"><label class="form-label-hr" for="documento_archivo">Archivo *</label><input class="hr-input" id="documento_archivo" name="archivo" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp" required><small class="text-muted">PDF, JPG, PNG o WebP; máximo {{ number_format(config('filesystems.personal_document_max_kb', 10240) / 1024, 0) }} MB.</small></div>
                     <div class="col-lg-2 pt-lg-4"><button class="btn-hr btn-primary-hr" type="submit" data-document-upload-submit><i class="{{ config('constantes.tipo_iconos') }} fa-spinner fa-spin me-1" aria-hidden="true" data-document-upload-spinner hidden></i><span data-document-upload-label>Cargar documento</span></button></div>
+                    <div class="col-12">
+                        <label class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" role="switch" name="visible_para_empleado" value="1" @checked(old('visible_para_empleado')) aria-describedby="documento-visible-ayuda">
+                            Visible para el empleado
+                        </label>
+                        <small class="form-text" id="documento-visible-ayuda">Permite que el empleado consulte y descargue este documento desde Mi Perfil.</small>
+                    </div>
                 </form>
-                <div class="table-wrap"><table class="bs-table hover"><thead><tr><th>Documento</th><th>Fecha de carga</th><th>Archivo</th><th>Acciones</th></tr></thead><tbody>
-                @forelse($documentos as $documento)<tr><td>{{ $documento->nombre_personalizado ?: $documento->tipo }}</td><td>{{ $documento->created_at->format('d/m/Y H:i') }}</td><td>{{ $documento->nombre_original }}</td><td><div class="d-flex align-items-center gap-2"><a class="btn-hr btn-outline-hr btn-sm-hr" target="_blank" rel="noopener" href="{{ route('personal.documentos.show', [$empleado, $documento]) }}" aria-label="Visualizar {{ $documento->nombre_original }}" title="Visualizar"><i class="{{ config('constantes.tipo_iconos') }} fa-eye" aria-hidden="true"></i></a><a class="btn-hr btn-outline-hr btn-sm-hr" href="{{ route('personal.documentos.download', [$empleado, $documento]) }}" aria-label="Descargar {{ $documento->nombre_original }}" title="Descargar"><i class="{{ config('constantes.tipo_iconos') }} fa-download" aria-hidden="true"></i></a><form class="m-0" method="POST" action="{{ route('personal.documentos.destroy', [$empleado, $documento]) }}" data-confirm-document-delete>@csrf @method('DELETE')<button class="btn-hr btn-outline-hr btn-sm-hr text-danger" type="submit" aria-label="Eliminar {{ $documento->nombre_original }}" title="Eliminar"><i class="{{ config('constantes.tipo_iconos') }} fa-trash" aria-hidden="true"></i></button></form></div></td></tr>@empty<tr><td colspan="4" class="text-muted">Aún no hay documentos en el expediente.</td></tr>@endforelse
-                </tbody></table></div>
+                <div class="table-wrap">
+                    <table class="bs-table hover">
+                        <thead><tr><th>Documento</th><th>Fecha de carga</th><th>Archivo</th><th>Visibilidad</th><th>Acciones</th></tr></thead>
+                        <tbody>
+                            @forelse($documentos as $documento)
+                                <tr>
+                                    <td>{{ $documento->nombre_personalizado ?: $documento->tipo }}</td>
+                                    <td>{{ $documento->created_at->format('d/m/Y H:i') }}</td>
+                                    <td>{{ $documento->nombre_original }}</td>
+                                    <td>
+                                        <form method="POST" action="{{ route('personal.documentos.visibilidad', [$empleado, $documento]) }}" data-document-visibility>
+                                            @csrf @method('PATCH')
+                                            <label class="form-check form-switch mb-0">
+                                                <input class="form-check-input" type="checkbox" role="switch" name="visible_para_empleado" value="1"
+                                                    @checked($documento->visible_para_empleado) aria-describedby="documento-visible-ayuda" disabled>
+                                                Visible para el empleado
+                                            </label>
+                                            <small class="d-block text-muted" role="status"></small>
+                                        </form>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center gap-2">
+                                            @include('documentos.acciones', [
+                                                'nombre' => $documento->nombre_original,
+                                                'ver' => route('personal.documentos.show', [$empleado, $documento]),
+                                                'descargar' => route('personal.documentos.download', [$empleado, $documento]),
+                                            ])
+                                            <form class="m-0" method="POST" action="{{ route('personal.documentos.destroy', [$empleado, $documento]) }}" data-confirm-document-delete>
+                                                @csrf @method('DELETE')
+                                                <button class="btn-hr btn-outline-hr btn-sm-hr text-danger" type="submit" aria-label="Eliminar {{ $documento->nombre_original }}" title="Eliminar">
+                                                    <i class="{{ config('constantes.tipo_iconos') }} fa-trash" aria-hidden="true"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="5" class="text-muted">Aún no hay documentos en el expediente.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
             </div>
             @endif
         </div>
@@ -291,6 +337,42 @@
         const customNameWrap = document.getElementById('custom-document-name');
         const customName = document.getElementById('nombre_personalizado');
         documentType?.addEventListener('change', function () { const custom = this.value === 'Otro documento'; customNameWrap.hidden = !custom; customName.required = custom; if (!custom) customName.value = ''; });
+        document.querySelectorAll('[data-document-visibility]').forEach(form => {
+            const control = form.elements.visible_para_empleado;
+            const status = form.querySelector('[role="status"]');
+            let saved = control.defaultChecked;
+            control.disabled = false;
+
+            control.addEventListener('change', async () => {
+                control.disabled = true;
+                status.classList.replace('text-danger', 'text-muted');
+                status.textContent = 'Guardando…';
+
+                try {
+                    const response = await fetch(form.action, {
+                        method: 'PATCH',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': form.elements._token.value,
+                        },
+                        body: JSON.stringify({ visible_para_empleado: control.checked }),
+                    });
+                    if (!response.ok) throw new Error();
+
+                    const data = await response.json();
+                    saved = data.visible_para_empleado;
+                    control.checked = saved;
+                    status.textContent = 'Guardado';
+                } catch {
+                    control.checked = saved;
+                    status.classList.replace('text-muted', 'text-danger');
+                    status.textContent = 'No se pudo guardar. Inténtalo de nuevo.';
+                } finally {
+                    control.disabled = false;
+                }
+            });
+        });
         document.querySelectorAll('[data-confirm-document-delete]').forEach(form => form.addEventListener('submit', function (event) {
             event.preventDefault(); Swal.fire({ icon: 'warning', title: '¿Eliminar documento?', text: 'Se quitará del expediente. La eliminación física se sujeta a la política de conservación.', showCancelButton: true, confirmButtonText: 'Eliminar', cancelButtonText: 'Cancelar', buttonsStyling: false, customClass: { confirmButton: 'btn-hr btn-primary-hr', cancelButton: 'btn-hr btn-outline-hr' } }).then(result => { if (result.isConfirmed) form.submit(); });
         }));

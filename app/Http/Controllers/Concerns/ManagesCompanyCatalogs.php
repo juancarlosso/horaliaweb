@@ -51,6 +51,19 @@ trait ManagesCompanyCatalogs
         return $this->defaultCompanyId($companies);
     }
 
+    protected function manageableCompany(Request $request, int $id): Empresa
+    {
+        $user = $request->user();
+        if ((int) $user->profile === 1) {
+            return Empresa::findOrFail($id);
+        }
+
+        return $user->empresas()
+            ->wherePivot('control_total', true)
+            ->where('empresas.id', $id)
+            ->firstOrFail();
+    }
+
     protected function authorizeManageableCompany(Request $request, int $companyId): void
     {
         abort_unless(in_array($companyId, $this->companyIdsFor($request, true), true), 403);

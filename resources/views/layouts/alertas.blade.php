@@ -7,6 +7,10 @@
         }
     }
 
+    if ($ubicacion = session('alerta_ubicacion_asistencia')) {
+        $alerts[] = ['type' => 'error', 'title' => $ubicacion['title'], 'message' => $ubicacion['text']];
+    }
+
     if (session()->has('status')) {
         $alerts[] = ['type' => 'success', 'message' => session('status')];
     }
@@ -52,7 +56,7 @@
     <div class="{{ $style['container'] }}" role="alert">
         <i class="{{ config('constantes.tipo_iconos') }} {{ $style['icon'] }} {{ $style['iconClass'] }}" aria-hidden="true"></i>
         <div class="fl1">
-            <div class="{{ $style['title'] }}">{{ $alert['type'] === 'success' ? '¡ Muy bien !' : ucfirst($alert['type']) }}</div>
+            <div class="{{ $style['title'] }}">{{ $alert['title'] ?? ($alert['type'] === 'success' ? '¡ Muy bien !' : ucfirst($alert['type'])) }}</div>
             <div class="fs845-c-body-lh-16">{{ $alert['message'] }}</div>
         </div>
         <button class="alert-dismiss-button" type="button" onclick="this.parentNode.style.display='none'" aria-label="Cerrar aviso">&times;</button>

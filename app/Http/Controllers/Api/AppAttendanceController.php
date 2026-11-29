@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Personal;
 use App\Models\User;
-use App\Services\AttendanceLocationService;
 use App\Services\AttendancePhotoService;
 use App\Services\AsistenciaPausaService;
 use App\Services\RegistroAsistenciaService;
@@ -160,7 +159,7 @@ class AppAttendanceController extends Controller
         ]);
     }
 
-    public function mark(Request $request, RegistroAsistenciaService $registration, AttendancePhotoService $photos, AttendanceLocationService $locations): JsonResponse
+    public function mark(Request $request, RegistroAsistenciaService $registration, AttendancePhotoService $photos): JsonResponse
     {
         $data = $request->validate([
             'pin' => ['required', 'regex:/^\\d{5}$/'],
@@ -205,17 +204,14 @@ class AppAttendanceController extends Controller
             if (! empty($data['foto'])) {
                 $photoPath = $photos->uploadBase64Jpeg($data['foto'], $companyId, $kind, centerTimezone: $personal->centro?->timezone);
             }
-            $range = $hasCoordinates
-                ? $locations->rangeFor($personal, (float) $data['latitud'], (float) $data['longitud'])
-                : null;
             $registration->register(
                 $personal,
                 $request->ip(),
                 $coordinates,
                 $photoPath,
                 $kind,
-                $range,
-                ['empresa_id' => $companyId, 'centro_id' => $personal->centro_id],
+                expectedScope: ['empresa_id' => $companyId, 'centro_id' => $personal->centro_id],
+                authorizedKiosk: true,
             );
         } catch (ValidationException $exception) {
             if ($photoPath) $photos->delete($photoPath);

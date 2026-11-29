@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Helper\Wasabi;
+use App\Http\Controllers\Concerns\ManagesCompanyCatalogs;
+use App\Services\DocumentosPrivadosService;
 use App\Models\Empresa;
 use App\Models\UserEmpresa;
 use App\Services\StripeCardService;
@@ -15,6 +17,8 @@ use Throwable;
 
 class EmpresaController extends Controller
 {
+    use ManagesCompanyCatalogs;
+
     public function index(Request $request)
     {
         $user = $request->user();
@@ -100,6 +104,7 @@ class EmpresaController extends Controller
 
         return view('empresas.form', [
             'empresa' => $record,
+            'documentosInstitucionales' => $record->documentosInstitucionales()->latest('id')->get()->groupBy('tipo'),
             'isEdit' => true,
             'entidadesFederativas' => config('constantes.entidades_federativas'),
             'regimenesFiscales' => config('constantes.regimenes_fiscales'),
@@ -147,7 +152,7 @@ class EmpresaController extends Controller
         return redirect()->route('empresas.index')->with('status', 'La empresa se actualizó correctamente.');
     }
 
-    public function destroy(Request $request, int $empresa, StripeCardService $stripe)
+    public function destroy(Request $request, int $empresa, StripeCardService $stripe, DocumentosPrivadosService $documentos)
     {
         $record = $this->manageableCompany($request, $empresa);
         if (DB::table('personal')->where('empresa_id', $record->id)->exists()) {
@@ -173,7 +178,14 @@ class EmpresaController extends Controller
             // Remove the company's saved payment methods at Stripe before deleting its local customer.
             $stripe->deleteCustomer($record);
 
-            DB::transaction(function () use ($record, $personalIds, $attemptIds) {
+            DB::transaction(function () use ($record, $personalIds, $attemptIds, $documentos) {
+                Empresa::query()->lockForUpdate()->findOrFail($record->id);
+                $paths = $record->documentosInstitucionales()->pluck('ruta_privada')
+                    ->merge($record->puestos()->whereNotNull('descripcion_pdf_ruta')->pluck('descripcion_pdf_ruta'));
+                foreach ($paths as $path) {
+                    $documentos->retirar($path);
+                }
+
                 DB::table('facturas')->whereIn('intento_pago_id', $attemptIds)->delete();
                 DB::table('users_empresas')->where('empresa_id', $record->id)->delete();
 
@@ -262,6 +274,7 @@ class EmpresaController extends Controller
             'telefono' => ['nullable', 'string', 'max:100'],
             'minutos_tolerancia_entrada' => ['required', 'integer', 'min:1'],
             'metros_distancia_entrada' => ['required', 'integer', 'min:1'],
+            'restringir_checadas_fuera_rango' => ['sometimes', 'boolean'],
             'incluir_pausas_tiempo_trabajado' => ['required', 'boolean'],
             'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ], [
@@ -325,20 +338,6 @@ class EmpresaController extends Controller
             (int) $user->profile === 1 || $user->empresas()->wherePivot('control_total', true)->exists(),
             403
         );
-    }
-
-    private function manageableCompany(Request $request, int $id): Empresa
-    {
-        $user = $request->user();
-
-        if ((int) $user->profile === 1) {
-            return Empresa::findOrFail($id);
-        }
-
-        return $user->empresas()
-            ->wherePivot('control_total', true)
-            ->where('empresas.id', $id)
-            ->firstOrFail();
     }
 
     private function deleteLogo(?string $path): void

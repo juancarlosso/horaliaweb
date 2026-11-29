@@ -21,17 +21,8 @@ class AttendanceLocationService
         return [$latitude, $longitude];
     }
 
-    public function rangeFor(Personal $personal, float $latitude, float $longitude): ?string
+    public function rangeForDistance(float $distance, int $tolerance): string
     {
-        $centerCoordinates = $this->parseCoordinates($personal->centro?->geolocalizacion);
-        if (!$centerCoordinates) {
-            return null;
-        }
-
-        [$centerLatitude, $centerLongitude] = $centerCoordinates;
-        $distance = $this->distanceInMeters($latitude, $longitude, $centerLatitude, $centerLongitude);
-        $tolerance = (int) ($personal->empresa?->metros_distancia_entrada ?? 0);
-
         return $distance <= $tolerance ? 'En rango' : 'Fuera de rango';
     }
 
@@ -53,6 +44,6 @@ class AttendanceLocationService
         $a = sin($deltaLatitude / 2) ** 2
             + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($deltaLongitude / 2) ** 2;
 
-        return 2 * $earthRadius * atan2(sqrt($a), sqrt(1 - $a));
+        return 2 * $earthRadius * atan2(sqrt($a), sqrt(max(0, 1 - $a)));
     }
 }

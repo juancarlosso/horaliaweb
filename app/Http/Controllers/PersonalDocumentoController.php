@@ -45,10 +45,12 @@ class PersonalDocumentoController extends Controller
             }],
             'nombre_personalizado' => ['required_if:tipo,Otro documento', 'nullable', 'string', 'max:255'],
             'archivo' => PersonalDocumentosService::reglasArchivo(),
+            'visible_para_empleado' => ['sometimes', 'boolean'],
         ]);
         try {
             $documentos->guardar($employee, $request->file('archivo'), $request->user()->id, [
                 'tipo' => $validated['tipo'],
+                'visible_para_empleado' => $request->boolean('visible_para_empleado'),
                 'nombre_personalizado' => $validated['tipo'] === 'Otro documento' ? $validated['nombre_personalizado'] : null,
             ]);
         } catch (ValidationException $e) {
@@ -60,6 +62,19 @@ class PersonalDocumentoController extends Controller
         }
 
         return back()->with('status', 'Documento cargado correctamente.')->with('activePersonalTab', 'documentos');
+    }
+
+    public function visibilidad(Request $request, int $personal, int $documento)
+    {
+        $doc = $this->document($request, $personal, $documento);
+        $request->validate(['visible_para_empleado' => ['required', 'boolean']]);
+        $doc->update(['visible_para_empleado' => $request->boolean('visible_para_empleado')]);
+
+        if ($request->expectsJson()) {
+            return response()->json(['visible_para_empleado' => $doc->visible_para_empleado]);
+        }
+
+        return back()->with('status', 'Visibilidad actualizada.')->with('activePersonalTab', 'documentos');
     }
 
     public function show(Request $request, int $personal, int $documento)

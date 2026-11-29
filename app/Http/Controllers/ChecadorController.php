@@ -7,7 +7,6 @@ use App\Mail\ChecadorActivationLinkMail;
 use App\Models\ChecadorSesion;
 use App\Models\Empresa;
 use App\Models\Personal;
-use App\Services\AttendanceLocationService;
 use App\Services\AttendancePhotoService;
 use App\Services\AsistenciaPausaService;
 use App\Services\RegistroAsistenciaService;
@@ -307,7 +306,7 @@ class ChecadorController extends Controller
         ]);
     }
 
-    public function mark(Request $request, RegistroAsistenciaService $registration, AttendancePhotoService $photos, AttendanceLocationService $locations): JsonResponse
+    public function mark(Request $request, RegistroAsistenciaService $registration, AttendancePhotoService $photos): JsonResponse
     {
         $data = $request->validate([
             'pin' => ['required', 'regex:/^\d{5}$/'],
@@ -341,15 +340,14 @@ class ChecadorController extends Controller
 
         try {
             $photoPath = $photos->uploadBase64Jpeg($data['foto'], (int) $personal->empresa_id, $kind, centerTimezone: $personal->centro?->timezone);
-            $range = $locations->rangeFor($personal, (float) $data['latitud'], (float) $data['longitud']);
             $registration->register(
                 $personal,
                 $request->ip(),
                 $coordinates,
                 $photoPath,
                 $kind,
-                $range,
-                $this->expectedScope($session),
+                expectedScope: $this->expectedScope($session),
+                authorizedKiosk: true,
             );
         } catch (ValidationException $exception) {
             if ($photoPath) {

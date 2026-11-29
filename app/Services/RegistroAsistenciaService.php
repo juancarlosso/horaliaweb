@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Exceptions\UbicacionAsistenciaException;
 use App\Models\Asistencia;
+use App\Models\Horario;
 use App\Models\Centro;
 use App\Models\FestivoEmpresa;
 use App\Models\FestivoOficial;
@@ -11,8 +13,10 @@ use App\Support\HoraliaTimezones;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class RegistroAsistenciaService
@@ -53,10 +57,23 @@ class RegistroAsistenciaService
         return 'entrada';
     }
 
-    public function register(Personal $personal, string $ip, ?array $coordinates = null, ?string $photoPath = null, ?string $expectedKind = null, ?string $range = null, ?array $expectedScope = null): string
-    {
-        return DB::transaction(function () use ($personal, $ip, $coordinates, $photoPath, $expectedKind, $range, $expectedScope) {
+    public function register(
+        Personal $personal,
+        string $ip,
+        ?array $coordinates = null,
+        string|Closure|null $photoPath = null,
+        ?string $expectedKind = null,
+        ?string $range = null,
+        ?array $expectedScope = null,
+        bool $authorizedKiosk = false,
+        mixed $accuracy = null,
+    ): string {
+        return DB::transaction(function () use ($personal, $ip, $coordinates, $photoPath, $expectedKind, $range, $expectedScope, $authorizedKiosk, $accuracy) {
             $personal = Personal::query()->with(['empresa', 'centro'])->lockForUpdate()->findOrFail($personal->id);
+            $restricted = ! $authorizedKiosk && $personal->empresa?->restringir_checadas_fuera_rango;
+            if ($restricted && $personal->activo && $personal->empresa->activa && ! $personal->centro) {
+                $this->rechazarUbicacion($personal, $expectedKind, UbicacionAsistenciaException::CENTRO);
+            }
             $this->assertEligible($personal, $expectedScope);
             $center = Centro::query()->whereKey($personal->centro_id)->lockForUpdate()->first();
             if (! $center) {
@@ -80,17 +97,18 @@ class RegistroAsistenciaService
 
                     [$attendance, $schedule] = $overnightShift;
                     $modality = $attendance->modalidad ?: 'PRESENCIAL';
-                    $range = $this->rangeForModality($personal, $coordinates, $range, $modality);
+                    [$range, $distance] = $this->locationForMark($personal, $coordinates, $range, $modality, 'salida', $restricted, $accuracy);
                     $this->assertNoOpenPause($attendance);
                     $scheduledExit = $this->scheduledExitForAttendance($schedule, $attendance, $timezone);
                     $earlyMinutes = $now->lessThan($scheduledExit) ? (int) $now->diffInMinutes($scheduledExit) : 0;
+                    $photoPath = $photoPath instanceof Closure ? $photoPath() : $photoPath;
                     $attendance->update([
                         'empresa_id' => $personal->empresa_id,
                         'salida' => $now, 'latitud_salida' => $coordinates['latitud_salida'] ?? null,
                         'longitud_salida' => $coordinates['longitud_salida'] ?? null, 'ip_salida' => $ip,
                         'minutos_salida_temprano' => $earlyMinutes,
                         'rango_salida' => $range ?? ($coordinates ? null : 'Checador PIN'), 'foto_salida' => $photoPath,
-                        'distancia_salida_metros' => $this->distanceForCoordinates($personal, $coordinates, 'latitud_salida', 'longitud_salida'),
+                        'distancia_salida_metros' => $distance,
                         'salida_utc' => $utcNow->format('Y-m-d H:i:s'),
                         'centro_trabajo_salida_id' => $center->id, 'timezone_salida' => $timezone,
                     ]);
@@ -105,10 +123,11 @@ class RegistroAsistenciaService
                 $schedule = $this->scheduleForDate($personal, Carbon::parse($today, $timezone));
                 $this->assertHolidayWorkEnabled($personal, $schedule, $today);
                 $modality = $schedule->modalidad ?: 'PRESENCIAL';
-                $range = $this->rangeForModality($personal, $coordinates, $range, $modality);
+                [$range, $distance] = $this->locationForMark($personal, $coordinates, $range, $modality, 'entrada', $restricted, $accuracy);
                 $scheduledEntry = Carbon::parse($today.' '.$schedule->entrada, $timezone);
                 $cutoff = $scheduledEntry->copy()->addMinutes((int) ($personal->empresa->minutos_tolerancia_entrada ?? 0));
                 $lateMinutes = $now->greaterThan($cutoff) ? (int) $cutoff->diffInMinutes($now) : 0;
+                $photoPath = $photoPath instanceof Closure ? $photoPath() : $photoPath;
                 Asistencia::create([
                     'personal_id' => $personal->id, 'empresa_id' => $personal->empresa_id, 'fecha' => $today, 'llegada' => $now,
                     'llegada_utc' => $utcNow->format('Y-m-d H:i:s'),
@@ -117,7 +136,7 @@ class RegistroAsistenciaService
                     'ip' => $ip, 'minutos_tarde' => $lateMinutes,
                     'rango_entrada' => $range ?? ($coordinates ? null : 'Checador PIN'), 'foto_entrada' => $photoPath,
                     'modalidad' => $modality,
-                    'distancia_entrada_metros' => $this->distanceForCoordinates($personal, $coordinates, 'latitud', 'longitud'),
+                    'distancia_entrada_metros' => $distance,
                 ]);
 
                 return 'entrada';
@@ -135,17 +154,18 @@ class RegistroAsistenciaService
 
             $schedule = $this->scheduleForDate($personal, $attendance->fecha, false);
             $modality = $attendance->modalidad ?: ($schedule?->modalidad ?: 'PRESENCIAL');
-            $range = $this->rangeForModality($personal, $coordinates, $range, $modality);
+            [$range, $distance] = $this->locationForMark($personal, $coordinates, $range, $modality, 'salida', $restricted, $accuracy);
             $this->assertNoOpenPause($attendance);
             $scheduledExit = $this->scheduledExitForAttendance($schedule, $attendance, $timezone);
             $earlyMinutes = $now->lessThan($scheduledExit) ? (int) $now->diffInMinutes($scheduledExit) : 0;
+            $photoPath = $photoPath instanceof Closure ? $photoPath() : $photoPath;
             $attendance->update([
                 'empresa_id' => $personal->empresa_id,
                 'salida' => $now, 'latitud_salida' => $coordinates['latitud_salida'] ?? null,
                 'longitud_salida' => $coordinates['longitud_salida'] ?? null, 'ip_salida' => $ip,
                 'minutos_salida_temprano' => $earlyMinutes,
                 'rango_salida' => $range ?? ($coordinates ? null : 'Checador PIN'), 'foto_salida' => $photoPath,
-                'distancia_salida_metros' => $this->distanceForCoordinates($personal, $coordinates, 'latitud_salida', 'longitud_salida'),
+                'distancia_salida_metros' => $distance,
                 'salida_utc' => $utcNow->format('Y-m-d H:i:s'),
                 'centro_trabajo_salida_id' => $center->id, 'timezone_salida' => $timezone,
             ]);
@@ -154,29 +174,52 @@ class RegistroAsistenciaService
         });
     }
 
-    private function rangeForModality(Personal $personal, ?array $coordinates, ?string $range, string $modality): ?string
+    private function locationForMark(Personal $personal, ?array $coordinates, ?string $range, string $modality, string $kind, bool $restricted, mixed $accuracy): array
     {
+        $latitude = $coordinates[$kind === 'entrada' ? 'latitud' : 'latitud_salida'] ?? null;
+        $longitude = $coordinates[$kind === 'entrada' ? 'longitud' : 'longitud_salida'] ?? null;
+        $mustValidate = $restricted && $modality !== 'HOME_OFFICE';
+        if ($mustValidate && (! is_numeric($latitude) || ! is_numeric($longitude)
+            || ! is_finite((float) $latitude) || ! is_finite((float) $longitude)
+            || abs((float) $latitude) > 90 || abs((float) $longitude) > 180
+            || ($accuracy !== null && (! is_numeric($accuracy) || ! is_finite((float) $accuracy) || (float) $accuracy < 0)))) {
+            $this->rechazarUbicacion($personal, $kind, UbicacionAsistenciaException::UBICACION);
+        }
+
+        $hasCoordinates = $latitude !== null && $longitude !== null;
+        $distance = $hasCoordinates ? $this->locations->distanceFor($personal, (float) $latitude, (float) $longitude) : null;
         if ($modality === 'HOME_OFFICE') {
-            return 'En rango';
+            return ['En rango', $distance];
         }
 
-        if ($coordinates && isset($coordinates['latitud'], $coordinates['longitud'])) {
-            return $this->locations->rangeFor($personal, (float) $coordinates['latitud'], (float) $coordinates['longitud']);
-        }
-        if ($coordinates && isset($coordinates['latitud_salida'], $coordinates['longitud_salida'])) {
-            return $this->locations->rangeFor($personal, (float) $coordinates['latitud_salida'], (float) $coordinates['longitud_salida']);
+        $tolerance = (int) ($personal->empresa?->metros_distancia_entrada ?? 0);
+        if ($mustValidate && ($distance === null || $tolerance <= 0
+            || (int) $personal->centro->empresa_id !== (int) $personal->empresa_id)) {
+            $this->rechazarUbicacion($personal, $kind, UbicacionAsistenciaException::CENTRO);
         }
 
-        return $range;
+        if ($hasCoordinates) {
+            $range = $distance === null ? null : $this->locations->rangeForDistance($distance, $tolerance);
+        }
+        if ($mustValidate && $range === 'Fuera de rango') {
+            $this->rechazarUbicacion($personal, $kind, UbicacionAsistenciaException::RANGO, $distance, $tolerance);
+        }
+
+        return [$range, $distance];
     }
 
-    private function distanceForCoordinates(Personal $personal, ?array $coordinates, string $latitudeKey, string $longitudeKey): ?float
+    private function rechazarUbicacion(Personal $personal, ?string $kind, string $motivo, ?float $distancia = null, ?int $limite = null): never
     {
-        if (!isset($coordinates[$latitudeKey], $coordinates[$longitudeKey])) {
-            return null;
-        }
+        Log::warning('Checada rechazada por ubicación', [
+            'motivo' => $motivo,
+            'accion' => $kind,
+            'fecha' => now('UTC')->toIso8601String(),
+            'empresa_id' => $personal->empresa_id,
+            'personal_id' => $personal->id,
+            'centro_id' => $personal->centro_id,
+        ]);
 
-        return $this->locations->distanceFor($personal, (float) $coordinates[$latitudeKey], (float) $coordinates[$longitudeKey]);
+        throw new UbicacionAsistenciaException(UbicacionAsistenciaException::alerta($motivo, $distancia, $limite));
     }
 
     private function assertNoOpenPause(Asistencia $attendance): void
@@ -282,12 +325,13 @@ class RegistroAsistenciaService
         return $schedule ? [$attendance, $schedule] : null;
     }
 
-    private function scheduleForDate(Personal $personal, Carbon $date, bool $required = true)
+    private function scheduleForDate(Personal $personal, Carbon $date, bool $required = true): ?Horario
     {
         $day = $date->dayOfWeekIso;
-        $laborados = array_filter(explode('@', (string) $personal->laborados));
-        $schedule = $personal->horarios()->where('dia', $day)->first();
-        if (! in_array((string) $day, $laborados, true) || ! $schedule) {
+        $schedule = in_array((string) $day, $this->diasLaborados($personal), true)
+            ? $personal->horarios()->where('dia', $day)->first()
+            : null;
+        if (! $schedule) {
             if (! $required) {
                 return null;
             }
@@ -297,7 +341,20 @@ class RegistroAsistenciaService
         return $schedule;
     }
 
-    private function scheduleEndsNextDay($schedule): bool
+    public function diasLaborados(Personal $personal): array
+    {
+        return array_filter(explode('@', (string) $personal->laborados));
+    }
+
+    public function horariosLaborales(Personal $personal): Collection
+    {
+        $dias = $this->diasLaborados($personal);
+
+        return $personal->horarios->filter(fn (Horario $horario) => in_array((string) $horario->dia, $dias, true))
+            ->groupBy('dia')->map(fn (Collection $rows) => $rows->first());
+    }
+
+    public function scheduleEndsNextDay($schedule): bool
     {
         return substr((string) $schedule->salida, 0, 8) <= substr((string) $schedule->entrada, 0, 8);
     }

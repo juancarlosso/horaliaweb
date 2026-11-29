@@ -24,13 +24,15 @@
     .company-form-section { padding-top:1.25rem; margin-top:1.25rem; border-top:1px solid var(--body-border); }
     .company-form-section h2 { margin:0 0 .35rem; color:var(--body-text); font-size:1rem; font-weight:750; }
     .company-form-section p { margin:0 0 1rem; color:var(--body-text-muted); font-size:.825rem; }
-    .company-form-panel[hidden] { display:none !important; }
+    .company-form-panel[hidden], [data-company-save][hidden] { display:none !important; }
     @media(max-width:575px) { .company-logo-row { align-items:flex-start; } .company-logo-preview { width:68px; height:68px; } }
 </style>
 
 @php
     $billingFields = ['razon_social', 'rfc', 'domicilio_calle', 'domicilio_numero_exterior', 'domicilio_numero_interior', 'domicilio_colonia', 'domicilio_municipio', 'domicilio_ciudad', 'domicilio_codigo_postal', 'domicilio_estado', 'regimen_fiscal', 'correo_facturacion'];
-    $defaultTab = collect($billingFields)->contains(fn ($field) => $errors->has($field)) ? 'facturacion' : 'general';
+    $defaultTab = $isEdit && (request('tab') === 'documentos' || $errors->institucionales->any())
+        ? 'documentos'
+        : (collect($billingFields)->contains(fn ($field) => $errors->has($field)) ? 'facturacion' : 'general');
 @endphp
 <section class="company-form-page" data-default-tab="{{ $defaultTab }}">
     <div class="card-hr">
@@ -42,13 +44,14 @@
             <a class="btn-hr btn-outline-hr company-form-back" href="{{ route('empresas.index') }}"><i class="{{ config('constantes.tipo_iconos') }} fa-arrow-left" aria-hidden="true"></i> Regresar</a>
         </div>
         <div class="card-bd">
+            <div class="tab-bar mb-1rem" role="tablist" aria-label="Datos de la empresa">
+                <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-company-tab="general">Datos Generales</button>
+                <button class="tab-btn" type="button" role="tab" aria-selected="false" data-company-tab="facturacion">Datos de Facturación</button>
+                <button class="tab-btn" type="button" role="tab" aria-selected="false" data-company-tab="documentos" @disabled(!$isEdit)>Documentos institucionales</button>
+            </div>
             <form method="POST" action="{{ $isEdit ? route('empresas.update', $empresa) : route('empresas.store') }}" enctype="multipart/form-data">
                 @csrf
                 @if($isEdit) @method('PUT') @endif
-                <div class="tab-bar mb-1rem" role="tablist" aria-label="Datos de la empresa">
-                    <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-company-tab="general">Datos Generales</button>
-                    <button class="tab-btn" type="button" role="tab" aria-selected="false" data-company-tab="facturacion">Datos de Facturación</button>
-                </div>
 
                 <div class="company-form-panel" data-company-panel="general">
 
@@ -100,6 +103,19 @@
                                 @error('metros_distancia_entrada') <span class="company-form-error">{{ $message }}</span> @enderror
                             </div>
                             <div class="col-md-6"><p class="form-text mt-md-4" id="metros-tolerancia-ayuda">Distancia máxima, en metros, entre la ubicación registrada y el centro de trabajo para considerar válida la asistencia.</p></div>
+                        </div>
+                    </div>
+                    <div class="col-12 company-form-field">
+                        <div class="row g-3 align-items-start">
+                            <div class="col-md-6">
+                                <label class="form-label-hr" for="restringir_checadas_fuera_rango">Restringir checadas fuera del rango permitido <span class="text-danger" aria-hidden="true">*</span></label>
+                                <select class="hr-input select2 @error('restringir_checadas_fuera_rango') company-form-input-error @enderror" id="restringir_checadas_fuera_rango" name="restringir_checadas_fuera_rango" required aria-describedby="restringir-ubicacion-ayuda">
+                                    <option value="0" @selected((string) old('restringir_checadas_fuera_rango', (int) $empresa->restringir_checadas_fuera_rango) === '0')>NO</option>
+                                    <option value="1" @selected((string) old('restringir_checadas_fuera_rango', (int) $empresa->restringir_checadas_fuera_rango) === '1')>SÍ</option>
+                                </select>
+                                @error('restringir_checadas_fuera_rango') <span class="company-form-error">{{ $message }}</span> @enderror
+                            </div>
+                            <div class="col-md-6"><p class="form-text mt-md-4" id="restringir-ubicacion-ayuda">Los empleados únicamente podrán registrar su entrada y salida cuando se encuentren dentro del rango de tolerancia de su centro de trabajo.</p></div>
                         </div>
                     </div>
                     <div class="col-12 company-form-field">
@@ -187,7 +203,7 @@
                 </section>
                 </div>
 
-                <div class="company-form-actions">
+                <div class="company-form-actions" data-company-save>
                     <button class="btn-hr btn-primary-hr" type="submit">
                         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h9"/></svg>
                         {{ $isEdit ? 'Guardar cambios' : 'Guardar empresa' }}
@@ -195,6 +211,25 @@
                     <a class="btn-hr btn-outline-hr" href="{{ route('empresas.index') }}">Cancelar</a>
                 </div>
             </form>
+            @if($isEdit)
+                <div class="company-form-panel" data-company-panel="documentos" hidden>
+                    @php
+                        $empresaDocumentos = $empresa;
+                        $catalogo = config('documentos_institucionales');
+                    @endphp
+                    @foreach($errors->institucionales->all() as $mensaje)
+                        <div class="company-form-feedback" role="alert">{{ $mensaje }}</div>
+                    @endforeach
+                    @include('empresas.documento-form')
+                    <p class="form-text">PDF de hasta {{ number_format(config('filesystems.personal_document_max_kb', 10240) / 1024, 0) }} MB.</p>
+                    @include('documentos.grupos', [
+                        'institucional' => true,
+                        'documentosPorTipo' => $documentosInstitucionales,
+                        'rutaArchivo' => 'empresas.documentos.archivo',
+                        'mensajeVacio' => 'Aún no hay documentos institucionales.',
+                    ])
+                </div>
+            @endif
         </div>
     </div>
 </section>
@@ -223,6 +258,7 @@
         const tabs = [...document.querySelectorAll('[data-company-tab]')];
         const panels = [...document.querySelectorAll('[data-company-panel]')];
         const activate = name => {
+            page.querySelector('[data-company-save]').hidden = name === 'documentos';
             panels.forEach(panel => panel.hidden = panel.dataset.companyPanel !== name);
             tabs.forEach(tab => {
                 const active = tab.dataset.companyTab === name;
@@ -232,6 +268,20 @@
         };
         activate(page?.dataset.defaultTab || 'general');
         tabs.forEach(tab => tab.addEventListener('click', () => activate(tab.dataset.companyTab)));
+        page.querySelectorAll('[data-carga-institucional]').forEach(form => form.addEventListener('submit', () => {
+            const button = form.querySelector('button[type="submit"]');
+            button.disabled = true;
+            button.querySelector('i').hidden = false;
+            button.querySelector('span').textContent = 'Cargando…';
+        }));
+        page.querySelectorAll('[data-eliminar-institucional]').forEach(form => form.addEventListener('submit', event => {
+            event.preventDefault();
+            Swal.fire({
+                icon: 'warning', title: '¿Eliminar documento?',
+                showCancelButton: true, confirmButtonText: 'Eliminar', cancelButtonText: 'Cancelar',
+                buttonsStyling: false, customClass: { confirmButton: 'btn-hr btn-primary-hr', cancelButton: 'btn-hr btn-outline-hr' }
+            }).then(result => { if (result.isConfirmed) form.submit(); });
+        }));
         document.querySelector('.company-form-page form')?.addEventListener('invalid', event => {
             const panel = event.target.closest('[data-company-panel]');
             if (panel) activate(panel.dataset.companyPanel);

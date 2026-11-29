@@ -184,7 +184,7 @@
                 @endforeach
             @endif
         @endforeach
-        <div class="sidebar-section">Mis Datos</div>
+        <div class="sidebar-section">Cuenta</div>
         <div class="nav-li">
             <a href="{{ route('profile.edit') }}" class="nav-lnk {{ request()->routeIs('profile.edit', 'profile.update') ? 'active' : '' }}" @if(request()->routeIs('profile.edit', 'profile.update')) aria-current="page" @endif data-sidebar-tooltip="Mi Perfil">
                 <span class="nav-icon"><i class="{{ config('constantes.tipo_iconos') }} fa-user" aria-hidden="true"></i></span><span class="nav-text">Mi Perfil</span>

@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\UbicacionAsistenciaException;
 use App\Http\Controllers\Concerns\ManagesCompanyCatalogs;
 use App\Models\Asistencia;
 use App\Models\Personal;
-use App\Services\AttendanceLocationService;
 use App\Services\AttendancePhotoService;
 use App\Services\RegistroAsistenciaService;
 use App\Support\DataTable;
@@ -25,7 +25,7 @@ class AsistenciaController extends Controller
         $companyIds = $companies->modelKeys();
         $isEmployeeProfile = (int) $request->user()->profile === 3;
         $personal = $request->user()->personal;
-        $personal?->load('centro');
+        $personal?->load(['centro', 'empresa']);
         $validated = $request->validate([
             'empresa_id' => ['nullable', 'integer'],
             'q' => ['nullable', 'string', 'max:150'],
@@ -118,6 +118,11 @@ class AsistenciaController extends Controller
         $canMarkExit = $canMarkAttendance
             && (($todayAttendance?->llegada && ! $todayAttendance?->salida) || (! $todayAttendance && $overnightAttendance));
 
+        $restrictLocation = $canMarkAttendance && $personal->empresa->restringir_checadas_fuera_rango;
+        $exitModality = $todayAttendance
+            ? ($todayAttendance->modalidad ?: $todaySchedule?->modalidad)
+            : $overnightAttendance?->modalidad;
+
         return view('asistencia.index', [
             'navigation' => DashboardController::navigation(),
             'activeSection' => 'asistencia',
@@ -138,73 +143,80 @@ class AsistenciaController extends Controller
             'overnightAttendance' => $overnightAttendance,
             'canMarkAttendance' => $canMarkAttendance,
             'canMarkEntry' => $canMarkEntry,
+            'requestEntryLocation' => $restrictLocation && $todaySchedule?->modalidad !== 'HOME_OFFICE',
+            'requestExitLocation' => $restrictLocation && $exitModality !== 'HOME_OFFICE',
             'canMarkExit' => $canMarkExit,
         ]);
     }
 
-    public function markEntry(Request $request, RegistroAsistenciaService $registration, AttendancePhotoService $photos, AttendanceLocationService $locations)
+    public function markEntry(Request $request, RegistroAsistenciaService $registration, AttendancePhotoService $photos)
     {
-        [$personal] = $this->currentPersonalAndSchedule($request);
-        $coordinates = $this->validatedCoordinates($request, 'latitud', 'longitud');
-        $photoPath = $this->uploadAttendancePhoto($request, 'foto_entrada', $personal, 'entrada', $photos);
-
-        try {
-            $range = isset($coordinates['latitud'], $coordinates['longitud'])
-                ? $locations->rangeFor($personal, $coordinates['latitud'], $coordinates['longitud'])
-                : 'Sin geolocalización';
-            $registration->register($personal, $request->ip(), $coordinates, $photoPath, 'entrada', $range);
-        } catch (Throwable $exception) {
-            if ($photoPath) $photos->delete($photoPath);
-            if ($exception instanceof ValidationException) {
-                return back()->with('error', $exception->errors()['pin'][0] ?? 'No se pudo registrar la entrada.');
-            }
-            report($exception);
-
-            return back()->with('error', 'No se pudo registrar la entrada. Inténtalo de nuevo.');
-        }
-
-        return back()->with('status', 'La entrada se registró correctamente.');
+        return $this->mark($request, $registration, $photos, 'entrada');
     }
 
-    public function markExit(Request $request, RegistroAsistenciaService $registration, AttendancePhotoService $photos, AttendanceLocationService $locations)
+    public function markExit(Request $request, RegistroAsistenciaService $registration, AttendancePhotoService $photos)
     {
-        [$personal] = $this->currentPersonalAndSchedule($request);
-        $coordinates = $this->validatedCoordinates($request, 'latitud_salida', 'longitud_salida');
-        $photoPath = $this->uploadAttendancePhoto($request, 'foto_salida', $personal, 'salida', $photos);
-
-        try {
-            $range = isset($coordinates['latitud_salida'], $coordinates['longitud_salida'])
-                ? $locations->rangeFor($personal, $coordinates['latitud_salida'], $coordinates['longitud_salida'])
-                : 'Sin geolocalización';
-            $registration->register($personal, $request->ip(), $coordinates, $photoPath, 'salida', $range);
-        } catch (Throwable $exception) {
-            if ($photoPath) $photos->delete($photoPath);
-            if ($exception instanceof ValidationException) {
-                return back()->with('error', $exception->errors()['pin'][0] ?? 'No se pudo registrar la salida.');
-            }
-            report($exception);
-
-            return back()->with('error', 'No se pudo registrar la salida. Inténtalo de nuevo.');
-        }
-
-        return back()->with('status', 'La salida se registró correctamente.');
+        return $this->mark($request, $registration, $photos, 'salida');
     }
 
-    private function currentPersonalAndSchedule(Request $request): array
+    private function mark(Request $request, RegistroAsistenciaService $registration, AttendancePhotoService $photos, string $kind)
     {
         $personal = $request->user()->personal;
         abort_unless($personal && in_array($personal->empresa_id, $this->companyIdsFor($request), true), 403);
-
         $personal->load(['empresa', 'centro']);
+        $restricted = $personal->empresa?->restringir_checadas_fuera_rango;
         if ((int) $request->user()->profile === 3 && ! $personal->empresa?->activa) {
             throw ValidationException::withMessages(['asistencia' => 'EMPRESA INACTIVA, no podrás marcar asistencias.']);
         }
-
-        if (! $personal->centro) {
+        if (! $personal->centro && ! $restricted) {
             throw ValidationException::withMessages(['asistencia' => 'Configura un centro de trabajo antes de registrar asistencia.']);
         }
 
-        return [$personal, null];
+        $suffix = $kind === 'entrada' ? '' : '_salida';
+        try {
+            $coordinates = $this->validatedCoordinates($request, 'latitud'.$suffix, 'longitud'.$suffix);
+        } catch (ValidationException $error) {
+            if (! $restricted) {
+                throw $error;
+            }
+            $coordinates = [];
+        }
+
+        $field = 'foto_'.$kind;
+        $photoPath = null;
+        $uploadPhoto = function () use ($request, $field, $personal, $kind, $photos, &$photoPath) {
+            return $photoPath = $this->uploadAttendancePhoto($request, $field, $personal, $kind, $photos);
+        };
+
+        try {
+            $registration->register(
+                $personal,
+                $request->ip(),
+                $coordinates,
+                $uploadPhoto,
+                $kind,
+                $coordinates ? null : 'Sin geolocalización',
+                accuracy: $request->input('precision'),
+            );
+        } catch (UbicacionAsistenciaException $error) {
+            return back()->with('alerta_ubicacion_asistencia', $error->alerta);
+        } catch (Throwable $error) {
+            if ($photoPath) {
+                $photos->delete($photoPath);
+            }
+            if ($error instanceof ValidationException) {
+                if (isset($error->errors()[$field])) {
+                    throw $error;
+                }
+
+                return back()->with('error', $error->errors()['pin'][0] ?? "No se pudo registrar la {$kind}.");
+            }
+            report($error);
+
+            return back()->with('error', "No se pudo registrar la {$kind}. Inténtalo de nuevo.");
+        }
+
+        return back()->with('status', "La {$kind} se registró correctamente.");
     }
 
     private function validatedCoordinates(Request $request, string $latitudeKey, string $longitudeKey): array
@@ -238,8 +250,4 @@ class AsistenciaController extends Controller
             : null;
     }
 
-    private function deleteAttendancePhoto(string $path, AttendancePhotoService $photos): void
-    {
-        $photos->delete($path);
-    }
 }

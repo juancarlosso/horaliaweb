@@ -13,8 +13,13 @@ class PersonalDocumento extends Model
 
     protected $fillable = [
         'empresa_id', 'personal_id', 'tipo', 'nombre_personalizado', 'observaciones',
-        'ruta_privada', 'nombre_original', 'mime', 'tamano', 'cargado_por', 'eliminado_por', 'hora_extra_id',
+        'visible_para_empleado', 'ruta_privada', 'nombre_original', 'mime', 'tamano', 'cargado_por', 'eliminado_por', 'hora_extra_id',
     ];
+
+    protected function casts(): array
+    {
+        return ['visible_para_empleado' => 'boolean'];
+    }
 
     public function personal()
     {

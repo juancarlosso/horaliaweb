@@ -55,6 +55,25 @@ class AttendanceOptionalEvidenceTest extends TestCase
         $this->assertSame('Sin geolocalización', $attendance->rango_salida);
     }
 
+    public function test_web_stores_entry_and_exit_location_even_when_the_range_is_not_enforced(): void
+    {
+        [$personal, $user] = $this->employee();
+        $this->travelTo('2026-07-06 09:00:00 America/Mexico_City');
+
+        $this->actingAs($user)->post(route('asistencia.entrada'), ['latitud' => 19.5, 'longitud' => -99.1])
+            ->assertSessionHas('status');
+        $this->post(route('asistencia.salida'), ['latitud_salida' => 19.6, 'longitud_salida' => -99.2])
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('asistencias', [
+            'personal_id' => $personal->id,
+            'latitud' => 19.5, 'longitud' => -99.1,
+            'latitud_salida' => 19.6, 'longitud_salida' => -99.2,
+            'rango_entrada' => 'Fuera de rango',
+            'rango_salida' => 'Fuera de rango',
+        ]);
+    }
+
     public function test_web_kiosk_records_device_location_when_center_has_a_street_address(): void
     {
         [$personal, $user] = $this->employee();

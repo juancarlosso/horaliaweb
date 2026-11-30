@@ -84,7 +84,7 @@ class RestriccionUbicacionAsistenciaTest extends TestCase
         [$personal, $user] = $this->employee();
         $personal->horarios()->update(['modalidad' => 'HOME_OFFICE']);
         $this->actingAs($user)->get(route('asistencia.index'))->assertOk()
-            ->assertSee('data-kind="entrada" data-request-location="0"', false);
+            ->assertSee('data-kind="entrada" data-location-required="0"', false);
         $this->post(route('asistencia.entrada'))->assertSessionHas('status');
         $attendance = Asistencia::query()->sole();
         $this->assertSame('HOME_OFFICE', $attendance->modalidad);
@@ -93,7 +93,7 @@ class RestriccionUbicacionAsistenciaTest extends TestCase
         $this->travel(5)->minutes();
         $this->post(route('pausas.finish'))->assertRedirect(route('pausas.index'))->assertSessionHas('status');
         $personal->horarios()->update(['modalidad' => 'PRESENCIAL']);
-        $this->get(route('asistencia.index'))->assertOk()->assertSee('data-kind="salida" data-request-location="0"', false);
+        $this->get(route('asistencia.index'))->assertOk()->assertSee('data-kind="salida" data-location-required="0"', false);
         $this->post(route('asistencia.salida'))->assertSessionHas('status');
         $this->assertSame('HOME_OFFICE', $attendance->fresh()->modalidad);
     }
@@ -107,7 +107,7 @@ class RestriccionUbicacionAsistenciaTest extends TestCase
         $personal->update(['laborados' => '1@2']);
         $personal->horarios()->create(['dia' => 2, 'entrada' => '08:00:00', 'salida' => '17:00:00', 'modalidad' => 'HOME_OFFICE']);
         $this->actingAs($user)->get(route('asistencia.index'))->assertOk()
-            ->assertSee('data-kind="entrada" data-request-location="0"', false);
+            ->assertSee('data-kind="entrada" data-location-required="0"', false);
         $this->post(route('asistencia.entrada'), ['latitud' => 1, 'longitud' => 1])->assertSessionHas('status');
         $attendance = Asistencia::query()->sole();
         $before = $attendance->getAttributes();
@@ -115,7 +115,7 @@ class RestriccionUbicacionAsistenciaTest extends TestCase
 
         $company->update(['restringir_checadas_fuera_rango' => true]);
         $this->travelTo('2026-07-07 03:00:00 America/Mexico_City');
-        $this->get(route('asistencia.index'))->assertOk()->assertSee('data-kind="salida" data-request-location="1"', false);
+        $this->get(route('asistencia.index'))->assertOk()->assertSee('data-kind="salida" data-location-required="1"', false);
         $this->post(route('asistencia.salida'))->assertSessionHas('alerta_ubicacion_asistencia.title', 'No pudimos validar tu ubicación');
         $this->assertSame($before, $attendance->fresh()->getAttributes());
         $this->post(route('asistencia.salida'), ['latitud_salida' => 0, 'longitud_salida' => 0])->assertSessionHas('status');

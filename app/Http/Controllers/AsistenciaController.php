@@ -143,8 +143,8 @@ class AsistenciaController extends Controller
             'overnightAttendance' => $overnightAttendance,
             'canMarkAttendance' => $canMarkAttendance,
             'canMarkEntry' => $canMarkEntry,
-            'requestEntryLocation' => $restrictLocation && $todaySchedule?->modalidad !== 'HOME_OFFICE',
-            'requestExitLocation' => $restrictLocation && $exitModality !== 'HOME_OFFICE',
+            'requireEntryLocation' => $restrictLocation && $todaySchedule?->modalidad !== 'HOME_OFFICE',
+            'requireExitLocation' => $restrictLocation && $exitModality !== 'HOME_OFFICE',
             'canMarkExit' => $canMarkExit,
         ]);
     }

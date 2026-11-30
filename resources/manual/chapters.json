@@ -30,7 +30,7 @@
       },
       {
         "type": "paragraph",
-        "text": "La guía también incluye la administración de festivos, el ajuste de pausas, los expedientes documentales, las vacaciones, el registro de incapacidades y el reporte de incidencias."
+        "text": "La guía incluye administración de festivos, pausas, vacaciones, incapacidades, reportes, documentos compartidos y personales, Mi Perfil y configuración de asistencia por ubicación."
       },
       {
         "type": "heading",
@@ -139,7 +139,7 @@
       },
       {
         "type": "step",
-        "text": "Define la distancia permitida para registrar asistencias.",
+        "text": "Verifica que las coordenadas correspondan al centro de trabajo.",
         "number": 6
       },
       {
@@ -168,14 +168,36 @@
         "text": "Fuera de rango: El colaborador se encuentra fuera de la distancia permitida."
       },
       {
-        "type": "callout",
-        "kind": "important",
-        "text": "Horalia no impide registrar una asistencia por encontrarse fuera del rango establecido. La asistencia se guarda y se identifica como Fuera de rango para su posterior consulta."
+        "type": "paragraph",
+        "text": "Las coordenadas se guardan en la ficha del centro de trabajo. La distancia permitida, en metros, se configura en la ficha de la empresa."
       },
       {
-        "type": "callout",
-        "kind": "tip",
-        "text": "Configura correctamente las coordenadas y la distancia permitida de cada centro de trabajo para obtener información más precisa sobre la ubicación desde la que se registran las asistencias."
+        "type": "heading",
+        "text": "Activar la restricción en la empresa"
+      },
+      {
+        "type": "step",
+        "text": "Abre Organización → Empresas y edita tu empresa. En Datos Generales, revisa Metros de tolerancia.",
+        "number": 1
+      },
+      {
+        "type": "step",
+        "text": "En Restringir checadas fuera del rango permitido, elige SÍ y pulsa Guardar cambios. La opción viene en NO.",
+        "number": 2
+      },
+      {
+        "type": "step",
+        "text": "Verifica que cada colaborador tenga asignado el centro de trabajo correcto y que ese centro tenga coordenadas válidas.",
+        "number": 3
+      },
+      {
+        "type": "image",
+        "src": "empresa-restriccion-ubicacion-computadora.png",
+        "alt": "Configuración de Metros de tolerancia y restricción de checadas en Datos Generales de la empresa, en computadora."
+      },
+      {
+        "type": "paragraph",
+        "text": "Con SÍ, Horalia exige una ubicación válida y dentro del rango para las entradas y salidas presenciales desde Asistencia. Con NO, guarda las coordenadas disponibles aunque la checada quede fuera de rango."
       }
     ]
   },
@@ -305,8 +327,13 @@
       },
       {
         "type": "step",
-        "text": "Haz clic en Guardar puesto.",
+        "text": "Si quieres compartir las funciones del puesto, selecciona un PDF en Descripción del puesto (PDF). El límite predeterminado es de 10 MB.",
         "number": 6
+      },
+      {
+        "type": "step",
+        "text": "Haz clic en Guardar puesto. Si estás editando un puesto, pulsa Guardar cambios.",
+        "number": 7
       },
       {
         "type": "paragraph",
@@ -314,8 +341,12 @@
       },
       {
         "type": "image",
-        "src": "image2.png",
-        "alt": "Formulario de registro de puesto"
+        "src": "descripcion-puesto-computadora.png",
+        "alt": "Formulario de edición de un puesto en computadora con la descripción PDF y sus acciones de consulta y descarga."
+      },
+      {
+        "type": "paragraph",
+        "text": "Los colaboradores con el puesto asignado pueden abrir o descargar el PDF desde Mi Perfil → Generales. Para cambiar el archivo, edita el puesto, selecciona el PDF nuevo y guarda. Para retirarlo, marca Eliminar descripción adjunta y guarda los cambios."
       },
       {
         "type": "heading",
@@ -700,74 +731,27 @@
       },
       {
         "type": "heading",
-        "text": "¿Cómo registrar una entrada?"
+        "text": "Registrar una entrada o salida"
       },
       {
         "type": "step",
-        "text": "Ingresa a horalia.mx e inicia sesión con tu cuenta.",
+        "text": "Inicia sesión y abre Operación → Asistencia. En Mi asistencia de hoy, verifica la fecha y pulsa Registrar entrada o Registrar salida.",
         "number": 1
       },
       {
         "type": "step",
-        "text": "En el menú lateral, selecciona Operación → Asistencia.",
+        "text": "Permite que el navegador use la cámara cuando lo solicite. En la ventana de captura, pulsa ENTRADA o SALIDA para tomar la foto.",
         "number": 2
       },
       {
         "type": "step",
-        "text": "Localiza la sección Mi asistencia de hoy.",
+        "text": "Permite el acceso a la ubicación cuando el navegador lo solicite. Horalia intenta obtener foto y ubicación tanto en la entrada como en la salida, aunque la restricción de la empresa esté en NO.",
         "number": 3
       },
       {
         "type": "step",
-        "text": "Verifica que la fecha corresponda al día actual.",
+        "text": "Confirma que aparezca el aviso de registro correcto y revisa la hora que se guardó.",
         "number": 4
-      },
-      {
-        "type": "step",
-        "text": "Haz clic en Registrar entrada.",
-        "number": 5
-      },
-      {
-        "type": "step",
-        "text": "Horalia registrará la hora de entrada y la ubicación desde la que realizaste el registro.",
-        "number": 6
-      },
-      {
-        "type": "paragraph",
-        "text": "Una vez registrada la entrada, podrás consultar la información correspondiente en la misma pantalla."
-      },
-      {
-        "type": "heading",
-        "text": "¿Cómo registrar una salida?"
-      },
-      {
-        "type": "step",
-        "text": "Al finalizar tu jornada laboral, ingresa nuevamente a Horalia.",
-        "number": 1
-      },
-      {
-        "type": "step",
-        "text": "Selecciona Operación → Asistencia.",
-        "number": 2
-      },
-      {
-        "type": "step",
-        "text": "Localiza la sección Mi asistencia de hoy.",
-        "number": 3
-      },
-      {
-        "type": "step",
-        "text": "Haz clic en Registrar salida.",
-        "number": 4
-      },
-      {
-        "type": "step",
-        "text": "Horalia guardará la hora y ubicación de tu salida.",
-        "number": 5
-      },
-      {
-        "type": "paragraph",
-        "text": "¡Listo! Tu jornada quedará registrada."
       },
       {
         "type": "image",
@@ -819,24 +803,33 @@
       },
       {
         "type": "heading",
-        "text": "¿Cómo funciona la validación de ubicación?"
+        "text": "Ubicación y rango permitido"
+      },
+      {
+        "type": "bullet",
+        "text": "Restricción en NO. Si se obtienen tus coordenadas, se guardan y el registro indica En rango o Fuera de rango cuando se puede calcular la distancia. Si falta la foto o la ubicación, Horalia indica qué evidencia faltó y te pide confirmar para continuar. También puedes cancelar."
+      },
+      {
+        "type": "image",
+        "src": "asistencia-evidencia-opcional-computadora.png",
+        "alt": "Aviso en computadora para continuar o cancelar una checada cuando falta evidencia."
+      },
+      {
+        "type": "bullet",
+        "text": "Restricción en SÍ. En una jornada presencial, el registro requiere una ubicación válida y dentro del rango de tu centro de trabajo. Si el aviso indica que estás fuera de rango, acércate al centro y vuelve a intentar. Una salida rechazada deja la jornada abierta."
+      },
+      {
+        "type": "image",
+        "src": "asistencia-fuera-de-rango-computadora.png",
+        "alt": "Aviso de checada fuera del rango permitido con la distancia actual y la distancia máxima, en computadora."
+      },
+      {
+        "type": "bullet",
+        "text": "Home Office. Horalia intenta obtener foto y ubicación. Si falta alguna evidencia, puedes confirmar para continuar."
       },
       {
         "type": "paragraph",
-        "text": "Al registrar una entrada o salida, Horalia compara tu ubicación con las coordenadas configuradas para tu centro de trabajo. El sistema calcula la distancia y clasifica el registro como:"
-      },
-      {
-        "type": "bullet",
-        "text": "En rango: Te encuentras dentro de la distancia permitida."
-      },
-      {
-        "type": "bullet",
-        "text": "Fuera de rango: Te encuentras fuera de la distancia establecida."
-      },
-      {
-        "type": "callout",
-        "kind": "important",
-        "text": "Estar fuera del rango permitido no impide registrar tu asistencia. Horalia conservará el registro e indicará que se realizó fuera del rango configurado."
+        "text": "Si Horalia indica que no pudo validar la ubicación, revisa el permiso del sitio y vuelve a intentar. Si indica que no pudo validar el centro de trabajo, pide al administrador que revise su configuración."
       },
       {
         "type": "heading",
@@ -850,11 +843,6 @@
         "type": "callout",
         "kind": "tip",
         "text": "Verifica que tu dispositivo tenga conexión a Internet. Permite el acceso a tu ubicación cuando el navegador lo solicite. Registra tu entrada al comenzar tu jornada y tu salida al finalizarla. Revisa que cada registro se haya realizado correctamente."
-      },
-      {
-        "type": "callout",
-        "kind": "tip",
-        "text": "La aplicación móvil también recibió una mejora para capturar fotografías al registrar la asistencia. Mantén la aplicación actualizada para contar con la versión más reciente."
       }
     ]
   },
@@ -1250,37 +1238,41 @@
     "blocks": [
       {
         "type": "paragraph",
-        "text": "El expediente de cada colaborador permite cargar y consultar sus documentos desde Horalia."
+        "text": "El expediente de cada colaborador permite cargar y consultar documentos desde Horalia. El administrador decide cuáles estarán disponibles para ese colaborador en Mi Perfil."
       },
       {
         "type": "step",
-        "number": 1,
-        "text": "Abre Operación → Personal, busca al colaborador y entra a Editar."
+        "text": "Abre Operación → Personal, busca al colaborador, pulsa Editar y selecciona la pestaña Documentos.",
+        "number": 1
       },
       {
         "type": "step",
-        "number": 2,
-        "text": "Selecciona la pestaña Documentos."
+        "text": "Elige el tipo de documento y selecciona un archivo PDF, JPG, PNG o WebP. El límite predeterminado es de 10 MB.",
+        "number": 2
       },
       {
         "type": "step",
-        "number": 3,
-        "text": "Elige el tipo de documento, selecciona un archivo PDF, JPG, PNG o WebP de hasta 10 MB y pulsa Cargar documento."
+        "text": "Activa Visible para el empleado si quieres compartir el archivo desde el momento de la carga. El switch empieza apagado. Pulsa Cargar documento.",
+        "number": 3
       },
       {
         "type": "step",
-        "number": 4,
-        "text": "Usa las acciones de la tabla para consultar, descargar o quitar un documento del expediente."
+        "text": "En los documentos ya guardados, mueve Visible para el empleado para conceder o retirar el acceso. Horalia guarda el cambio al moverlo y muestra Guardado.",
+        "number": 4
+      },
+      {
+        "type": "step",
+        "text": "Usa los iconos de Acciones para visualizar, descargar o quitar un archivo del expediente.",
+        "number": 5
       },
       {
         "type": "image",
         "src": "documentos-colaborador-computadora.png",
-        "alt": "Pestaña Documentos del expediente de un colaborador, abierta en computadora."
+        "alt": "Pestaña Documentos del expediente en computadora con un switch en la carga y otro en el listado."
       },
       {
-        "type": "callout",
-        "kind": "important",
-        "text": "La pestaña Documentos está disponible después de guardar la ficha del colaborador."
+        "type": "paragraph",
+        "text": "La pestaña Documentos se habilita después de guardar la ficha. Los archivos compartidos aparecen en Mi Perfil → Doctos. personales del colaborador."
       }
     ]
   },
@@ -1563,8 +1555,85 @@
     ]
   },
   {
-    "id": "12-todo-listo-para-comenzar",
+    "id": "20-documentos-institucionales",
     "number": "20",
+    "title": "Documentos institucionales",
+    "blocks": [
+      {
+        "type": "paragraph",
+        "text": "Un administrador autorizado puede publicar PDFs para los colaboradores de su empresa, como reglamentos, políticas y avisos de privacidad."
+      },
+      {
+        "type": "step",
+        "text": "Abre Organización → Empresas, edita la empresa y selecciona Documentos institucionales.",
+        "number": 1
+      },
+      {
+        "type": "step",
+        "text": "Busca el tipo de documento en el selector por categorías. Elige OTRO cuando el archivo no corresponda a un tipo específico.",
+        "number": 2
+      },
+      {
+        "type": "step",
+        "text": "Selecciona el PDF y pulsa Cargar documento. El límite predeterminado es de 10 MB. El listado muestra el nombre original del archivo.",
+        "number": 3
+      },
+      {
+        "type": "step",
+        "text": "Usa los iconos de Acciones para visualizar, descargar o eliminar. Para sustituir un PDF, elimina el anterior y carga el nuevo.",
+        "number": 4
+      },
+      {
+        "type": "image",
+        "src": "documentos-institucionales-computadora.png",
+        "alt": "Pestaña Documentos institucionales abierta en computadora con el formulario de carga y las acciones del listado."
+      },
+      {
+        "type": "paragraph",
+        "text": "Los colaboradores de la empresa encuentran los archivos en Mi Perfil → Doctos. institucionales."
+      }
+    ]
+  },
+  {
+    "id": "21-mi-perfil",
+    "number": "21",
+    "title": "Mi Perfil",
+    "blocks": [
+      {
+        "type": "paragraph",
+        "text": "Abre Cuenta → Mi Perfil. Si tienes una ficha de personal vinculada a una empresa, encontrarás tres pestañas."
+      },
+      {
+        "type": "bullet",
+        "text": "Generales. Consulta tus datos personales y laborales, centro de trabajo, horario y descripción del puesto cuando exista un PDF. El icono de ojo en PIN del checador muestra tu PIN. Pulsa el mismo icono para ocultarlo."
+      },
+      {
+        "type": "image",
+        "src": "mi-perfil-generales-computadora.png",
+        "alt": "Pestaña Generales de Mi Perfil en computadora con los datos del puesto, el horario y el PIN protegido."
+      },
+      {
+        "type": "bullet",
+        "text": "Doctos. institucionales. Consulta los documentos publicados por tu empresa."
+      },
+      {
+        "type": "bullet",
+        "text": "Doctos. personales. Consulta los archivos de tu expediente que el administrador habilitó para ti."
+      },
+      {
+        "type": "image",
+        "src": "mi-perfil-documentos-computadora.png",
+        "alt": "Pestaña Doctos. personales de Mi Perfil en computadora con un archivo de ejemplo disponible."
+      },
+      {
+        "type": "paragraph",
+        "text": "En cada listado, usa el ojo para visualizar el archivo o el icono de descarga para guardar una copia."
+      }
+    ]
+  },
+  {
+    "id": "12-todo-listo-para-comenzar",
+    "number": "22",
     "title": "¡Todo listo para comenzar!",
     "blocks": [
       {

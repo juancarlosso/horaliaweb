@@ -202,13 +202,16 @@ class RegistroAsistenciaService
             $range = $distance === null ? null : $this->locations->rangeForDistance($distance, $tolerance);
         }
         if ($mustValidate && $range === 'Fuera de rango') {
-            $this->rechazarUbicacion($personal, $kind, UbicacionAsistenciaException::RANGO, $distance, $tolerance);
+            $this->rechazarUbicacion($personal, $kind, UbicacionAsistenciaException::RANGO, $distance, $tolerance, [
+                'latitud' => (float) $latitude,
+                'longitud' => (float) $longitude,
+            ]);
         }
 
         return [$range, $distance];
     }
 
-    private function rechazarUbicacion(Personal $personal, ?string $kind, string $motivo, ?float $distancia = null, ?int $limite = null): never
+    private function rechazarUbicacion(Personal $personal, ?string $kind, string $motivo, ?float $distancia = null, ?int $limite = null, ?array $coordenadas = null): never
     {
         Log::warning('Checada rechazada por ubicación', [
             'motivo' => $motivo,
@@ -219,7 +222,7 @@ class RegistroAsistenciaService
             'centro_id' => $personal->centro_id,
         ]);
 
-        throw new UbicacionAsistenciaException(UbicacionAsistenciaException::alerta($motivo, $distancia, $limite));
+        throw new UbicacionAsistenciaException(UbicacionAsistenciaException::alerta($motivo, $distancia, $limite, $coordenadas));
     }
 
     private function assertNoOpenPause(Asistencia $attendance): void

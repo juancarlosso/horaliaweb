@@ -32,24 +32,26 @@ class RestriccionUbicacionAsistenciaTest extends TestCase
         $this->mock(AttendancePhotoService::class)->shouldNotReceive('uploadBase64Jpeg');
         Log::spy();
         $this->actingAs($user)->from(route('asistencia.index'))->post(route('asistencia.entrada'), [
-            'latitud' => 1, 'longitud' => 1, 'rango' => 'En rango', 'foto_entrada' => 'data:image/jpeg;base64,ZmFrZQ==',
+            'latitud' => 19.432608, 'longitud' => -99.133209, 'rango' => 'En rango', 'foto_entrada' => 'data:image/jpeg;base64,ZmFrZQ==',
         ])->assertRedirect(route('asistencia.index'))
             ->assertSessionHas('alerta_ubicacion_asistencia.title', 'Estás fuera del rango permitido')
             ->assertSessionHas('alerta_ubicacion_asistencia.text', fn ($text) => str_contains($text, 'Distancia máxima: 20 m.'));
         $this->assertDatabaseCount('asistencias', 0);
-        $this->get(route('asistencia.index'))->assertOk()->assertSee('Estás fuera del rango permitido');
+        $this->get(route('asistencia.index'))->assertOk()->assertSee('Estás fuera del rango permitido')
+            ->assertSeeInOrder(['Ubicación detectada', 'Latitud 19.4326080', 'longitud -99.1332090']);
         Log::shouldHaveReceived('warning')->once()->with('Checada rechazada por ubicación', \Mockery::on(
             fn ($context) => $context['accion'] === 'entrada' && $context['motivo'] === 'rango'
-                && $context['personal_id'] === $personal->id && ! isset($context['latitud'], $context['longitud'])
+                && $context['personal_id'] === $personal->id && ! isset($context['latitud']) && ! isset($context['longitud']) && ! isset($context['coordenadas'])
         ));
 
         $this->post(route('asistencia.entrada'), ['latitud' => 0, 'longitud' => 0])->assertSessionHas('status');
         $attendance = Asistencia::query()->sole();
         $before = $attendance->getAttributes();
         $this->post(route('asistencia.salida'), [
-            'latitud_salida' => 1, 'longitud_salida' => 1, 'en_rango' => true, 'tablet' => true,
+            'latitud_salida' => 0, 'longitud_salida' => -2.5, 'en_rango' => true, 'tablet' => true,
             'modalidad' => 'HOME_OFFICE', 'foto_salida' => 'data:image/jpeg;base64,ZmFrZQ==',
-        ])->assertSessionHas('alerta_ubicacion_asistencia.title', 'Estás fuera del rango permitido');
+        ])->assertSessionHas('alerta_ubicacion_asistencia.title', 'Estás fuera del rango permitido')
+            ->assertSessionHas('alerta_ubicacion_asistencia.coordenadas', ['latitud' => 0.0, 'longitud' => -2.5]);
         $this->assertSame($before, $attendance->fresh()->getAttributes());
         $this->assertSame([], Storage::disk('wasabi')->allFiles());
 
@@ -68,7 +70,8 @@ class RestriccionUbicacionAsistenciaTest extends TestCase
         $this->actingAs($user);
         foreach ([[], ['latitud' => 12], ['latitud' => 91, 'longitud' => 1], ['latitud' => 0, 'longitud' => 0, 'precision' => -1]] as $datos) {
             $this->post(route('asistencia.entrada'), $datos)
-                ->assertSessionHas('alerta_ubicacion_asistencia.title', 'No pudimos validar tu ubicación');
+                ->assertSessionHas('alerta_ubicacion_asistencia.title', 'No pudimos validar tu ubicación')
+                ->assertSessionMissing('alerta_ubicacion_asistencia.coordenadas');
         }
         $personal->centro->update(['geolocalizacion' => 'dirección antigua']);
         $this->post(route('asistencia.entrada'), ['latitud' => 0, 'longitud' => 0])

@@ -10,7 +10,7 @@ class UbicacionAsistenciaException extends RuntimeException
     public const CENTRO = 'centro';
     public const RANGO = 'rango';
 
-    public static function alerta(string $motivo, ?float $distancia = null, ?int $limite = null): array
+    public static function alerta(string $motivo, ?float $distancia = null, ?int $limite = null, ?array $coordenadas = null): array
     {
         return match ($motivo) {
             self::CENTRO => [
@@ -21,6 +21,7 @@ class UbicacionAsistenciaException extends RuntimeException
                 'title' => 'Estás fuera del rango permitido',
                 'text' => 'Para registrar tu asistencia, debes encontrarte dentro del rango autorizado de tu centro de trabajo. Acércate y vuelve a intentarlo.'
                     .' Distancia actual: '.number_format($distancia, 0).' m. Distancia máxima: '.number_format($limite, 0).' m.',
+                'coordenadas' => $coordenadas,
             ],
             default => [
                 'title' => 'No pudimos validar tu ubicación',

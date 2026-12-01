@@ -8,7 +8,12 @@
     }
 
     if ($ubicacion = session('alerta_ubicacion_asistencia')) {
-        $alerts[] = ['type' => 'error', 'title' => $ubicacion['title'], 'message' => $ubicacion['text']];
+        $alerts[] = [
+            'type' => 'error',
+            'title' => $ubicacion['title'],
+            'message' => $ubicacion['text'],
+            'coordenadas' => $ubicacion['coordenadas'] ?? null,
+        ];
     }
 
     if (session()->has('status')) {
@@ -58,6 +63,13 @@
         <div class="fl1">
             <div class="{{ $style['title'] }}">{{ $alert['title'] ?? ($alert['type'] === 'success' ? '¡ Muy bien !' : ucfirst($alert['type'])) }}</div>
             <div class="fs845-c-body-lh-16">{{ $alert['message'] }}</div>
+            @if($coordenadas = $alert['coordenadas'] ?? null)
+                <div class="fs845-c-body-lh-16 mt-2">
+                    <strong>Ubicación detectada</strong><br>
+                    Latitud {{ number_format($coordenadas['latitud'], 7, '.', '') }},
+                    longitud {{ number_format($coordenadas['longitud'], 7, '.', '') }}
+                </div>
+            @endif
         </div>
         <button class="alert-dismiss-button" type="button" onclick="this.parentNode.style.display='none'" aria-label="Cerrar aviso">&times;</button>
     </div>

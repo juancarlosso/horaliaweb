@@ -349,18 +349,23 @@ class DashboardController extends Controller
             ];
         }
 
-        $attendanceCount = Asistencia::query()->count();
+        $companiesWithPaymentStatus = Empresa::query()
+            ->select('activa')
+            ->withExists(['intentosPago as tiene_pago' => fn ($query) => $query->where('resultado', 'exitoso')]);
+
+        $companyTotals = DB::query()
+            ->fromSub($companiesWithPaymentStatus, 'empresas')
+            ->selectRaw('COUNT(CASE WHEN activa AND tiene_pago THEN 1 END) AS con_pago')
+            ->selectRaw('COUNT(CASE WHEN activa AND NOT tiene_pago THEN 1 END) AS en_evaluacion')
+            ->selectRaw('COUNT(CASE WHEN NOT activa THEN 1 END) AS inactivas')
+            ->first();
         $bucket = config('filesystems.disks.wasabi.bucket');
         $prefix = rtrim(config('filesystems.wasabi_project_prefix'), '/');
 
         return [
             'isSystemAdminDashboard' => true,
             'wasabiUsedBytes' => $this->wasabiUsedBytes($bucket, $prefix),
-            'adminTotals' => [
-                'companies' => Empresa::query()->count(),
-                'employees' => Personal::query()->count(),
-                'attendance' => $attendanceCount,
-            ],
+            'companyTotals' => $companyTotals,
             'chartMetric' => $metric,
             'chartMonth' => $month,
             'chartYear' => $year,

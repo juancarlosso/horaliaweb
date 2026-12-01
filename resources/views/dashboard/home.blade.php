@@ -36,7 +36,6 @@
     <p class="admin-dashboard-subtitle">Resumen global de Horalia.</p>
 
     <section class="admin-metrics" aria-label="Resumen general">
-        <article class="admin-metric"><div class="admin-metric-icon"><i class="{{ config('constantes.tipo_iconos') }} fa-building" aria-hidden="true"></i></div><div><div class="admin-metric-value">{{ number_format($adminTotals['companies']) }}</div><div class="admin-metric-label">Empresas</div></div></article>
         <article class="admin-metric">
             <div class="admin-metric-icon"><i class="{{ config('constantes.tipo_iconos') }} fa-hard-drive" aria-hidden="true"></i></div>
             <div>
@@ -44,8 +43,27 @@
                 <div class="admin-metric-label">Espacio ocupado</div>
             </div>
         </article>
-        <article class="admin-metric"><div class="admin-metric-icon"><i class="{{ config('constantes.tipo_iconos') }} fa-people-group" aria-hidden="true"></i></div><div><div class="admin-metric-value">{{ number_format($adminTotals['employees']) }}</div><div class="admin-metric-label">Personal</div></div></article>
-        <article class="admin-metric"><div class="admin-metric-icon"><i class="{{ config('constantes.tipo_iconos') }} fa-clock" aria-hidden="true"></i></div><div><div class="admin-metric-value">{{ number_format($adminTotals['attendance']) }}</div><div class="admin-metric-label">Registros de asistencia</div></div></article>
+        <article class="admin-metric">
+            <div class="admin-metric-icon"><i class="{{ config('constantes.tipo_iconos') }} fa-dollar-sign" aria-hidden="true"></i></div>
+            <div>
+                <div class="admin-metric-value">{{ number_format($companyTotals->con_pago) }}</div>
+                <div class="admin-metric-label">Empresas con pago</div>
+            </div>
+        </article>
+        <article class="admin-metric">
+            <div class="admin-metric-icon"><i class="{{ config('constantes.tipo_iconos') }} fa-hourglass-half" aria-hidden="true"></i></div>
+            <div>
+                <div class="admin-metric-value">{{ number_format($companyTotals->en_evaluacion) }}</div>
+                <div class="admin-metric-label">Empresas en evaluación</div>
+            </div>
+        </article>
+        <article class="admin-metric">
+            <div class="admin-metric-icon"><i class="{{ config('constantes.tipo_iconos') }} fa-circle-xmark" aria-hidden="true"></i></div>
+            <div>
+                <div class="admin-metric-value">{{ number_format($companyTotals->inactivas) }}</div>
+                <div class="admin-metric-label">Empresas inactivas</div>
+            </div>
+        </article>
     </section>
 
     <section class="admin-chart-card" aria-labelledby="admin-chart-title">

@@ -45,6 +45,7 @@ class TransferMembershipRenewalTest extends TestCase
         $this->runRenewalsOn('2026-12-29');
         Mail::assertNothingOutgoing();
         $this->assertTrue($company->fresh()->activa);
+        $this->assertSame(0, $company->fresh()->intentos);
         $this->assertDatabaseCount('transferencias_pago', 0);
 
         foreach (['2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'] as $offset => $date) {
@@ -53,6 +54,7 @@ class TransferMembershipRenewalTest extends TestCase
 
             Mail::assertSent(TransferRenewalMail::class, 2 * ($offset + 1));
             $this->assertTrue($company->fresh()->activa);
+            $this->assertSame($offset + 1, $company->fresh()->intentos);
 
             if ($offset === 0) {
                 $payment = $company->transferencias()->sole();
@@ -102,7 +104,7 @@ class TransferMembershipRenewalTest extends TestCase
 
         $this->runRenewalsOn('2027-01-04');
         $this->assertFalse($company->fresh()->activa);
-        $this->assertSame(0, $company->fresh()->intentos);
+        $this->assertSame(5, $company->fresh()->intentos);
         $this->assertDatabaseCount('transferencia_avisos_renovacion', 10);
         $this->assertDatabaseCount('intentos_pago', 0);
         Mail::assertSent(TransferRenewalMail::class, 10);
@@ -126,6 +128,7 @@ class TransferMembershipRenewalTest extends TestCase
 
         $this->runRenewalsOn('2026-12-01');
         $this->assertTrue($pending->fresh()->activa);
+        $this->assertSame(5, $pending->fresh()->intentos);
         $this->assertFalse($cancelled->fresh()->activa);
         $this->runRenewalsOn('2026-12-02');
 
@@ -133,7 +136,7 @@ class TransferMembershipRenewalTest extends TestCase
             $company->refresh();
             $this->assertFalse($company->activa);
             $this->assertSame('2026-11-27', $company->periodo_suspendido_por_transferencia->toDateString());
-            $this->assertSame(0, $company->intentos);
+            $this->assertSame(5, $company->intentos);
         }
 
         $this->actingAs(User::factory()->create(['profile' => 1]));
@@ -142,6 +145,7 @@ class TransferMembershipRenewalTest extends TestCase
         $this->approve($disabledPayment);
 
         $this->assertTrue($pending->fresh()->activa);
+        $this->assertSame(0, $pending->fresh()->intentos);
         $this->assertSame('2027-01-02', $pending->fresh()->fecha_renovacion->toDateString());
         $this->assertNull($pending->fresh()->periodo_suspendido_por_transferencia);
         $this->assertFalse($cancelled->fresh()->activa);
@@ -156,6 +160,7 @@ class TransferMembershipRenewalTest extends TestCase
         User::factory()->create(['profile' => 2])->empresas()->attach($company);
 
         $this->runRenewalsOn('2026-11-28');
+        $this->assertSame(2, $company->fresh()->intentos);
         $payment = $this->proof($company);
         Mail::assertSent(TransferRenewalMail::class, 1);
 
@@ -168,6 +173,7 @@ class TransferMembershipRenewalTest extends TestCase
 
         $this->assertSame('2026-12-27', $company->fresh()->fecha_renovacion->toDateString());
         $this->assertTrue($company->fresh()->activa);
+        $this->assertSame(0, $company->fresh()->intentos);
         $this->assertDatabaseCount('intentos_pago', 1);
         Mail::assertSent(TransferRenewalMail::class, 1);
     }
@@ -187,7 +193,28 @@ class TransferMembershipRenewalTest extends TestCase
 
         $this->assertSame('already_paid', $renewals->processAutomatic($company->id)['status']);
         $this->assertTrue($company->fresh()->activa);
+        $this->assertSame(0, $company->fresh()->intentos);
         Mail::assertNothingOutgoing();
+    }
+
+    public function test_switching_to_card_restores_attempts_from_card_renewal_history(): void
+    {
+        $company = $this->company('2026-11-27');
+        IntentoPago::create([
+            'empresa_id' => $company->id, 'fecha_renovacion' => '2026-11-27', 'origen' => 'automatico',
+            'concepto' => 'SUSCRIPCIÓN HORALIA', 'cantidad' => 150, 'resultado' => 'fallido', 'numero_ejecucion' => 1,
+            'idempotency_key' => 'cobro_tarjeta_anterior', 'intentado_en' => now(),
+        ]);
+        $this->runRenewalsOn('2026-12-01');
+        $this->assertSame(5, $company->fresh()->intentos);
+
+        $this->actingAs(User::factory()->create(['profile' => 1]))
+            ->put(route('payment-methods.mode'), ['empresa_id' => $company->id, 'metodo_pago' => 'TARJETA'])
+            ->assertRedirect();
+
+        $this->assertSame('TARJETA', $company->fresh()->metodo_pago);
+        $this->assertSame(1, $company->fresh()->intentos);
+        $this->assertContains($company->id, app(MembershipRenewalService::class)->pendingCompanies());
     }
 
     public function test_card_renewal_still_increments_attempts_and_deactivates_on_the_fifth_failure(): void

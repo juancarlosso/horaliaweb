@@ -79,6 +79,14 @@ class PaymentMethodController extends Controller
             $hasPendingTransfer = $locked->transferencias()->where('estado', 'pendiente_de_confirmar')->exists();
             if ($hasPendingStripe || $hasPendingTransfer) return false;
 
+            if ($locked->activa && $cycle && $locked->metodo_pago === 'TRANSFERENCIA') {
+                $locked->intentos = (int) $locked->intentosPago()
+                    ->whereDate('fecha_renovacion', $cycle)
+                    ->where('origen', 'automatico')
+                    ->where('resultado', 'fallido')
+                    ->max('numero_ejecucion');
+            }
+
             $locked->forceFill(['metodo_pago' => $data['metodo_pago']])->save();
             if ($locked->metodo_pago === 'TRANSFERENCIA') $locked->referenciaTransferencia();
             return true;

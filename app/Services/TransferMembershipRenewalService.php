@@ -40,13 +40,20 @@ class TransferMembershipRenewalService
             return $result + ['status' => 'already_paid'];
         }
 
-        if (today()->gte($empresa->fecha_renovacion->copy()->addDays(self::GRACE_DAYS))) {
+        $graceDay = 1 + (int) $empresa->fecha_renovacion->diffInDays(today());
+        $empresa->intentos = min(self::GRACE_DAYS, $graceDay);
+
+        if ($graceDay > self::GRACE_DAYS) {
             $empresa->forceFill([
                 'activa' => false,
                 'periodo_suspendido_por_transferencia' => $cycleDate,
             ])->save();
 
             return $result + ['status' => 'transfer_suspended'];
+        }
+
+        if ($empresa->isDirty('intentos')) {
+            $empresa->save();
         }
 
         return $result + ['status' => 'transfer_pending'];

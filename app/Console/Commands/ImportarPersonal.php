@@ -24,6 +24,7 @@ final class ImportarPersonal extends Command
     private const TURNOS = [
         'docente' => ['Docentes-15.30', '07:30', '15:30', 'Docente'],
         'directivo' => ['Administrativos', '08:00', '16:00', 'Directivo'],
+        'administrativo' => ['Administrativos', '08:00', '16:00', 'Administrativo'],
     ];
     private const ENTRE_SEMANA = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes'];
 
@@ -42,12 +43,16 @@ final class ImportarPersonal extends Command
             }
 
             $personas = $this->consolidar($lector->leer($ruta));
-            $plan = $this->plan($empresaId, $personas);
+            $exclusiones = $this->leerExclusiones($directorio, $empresaId, $personas);
+            $plan = $this->plan($empresaId, $personas, $exclusiones);
             $this->info("Empresa {$empresaId}: {$plan['empresa']->nombre}. Centro: {$plan['centro']->nombre} (ID {$plan['centro']->id}).");
             $this->line(count($personas).' personas únicas; '.count($plan['nuevos']).' altas nuevas; '.$plan['existentes'].' existentes, sin cambios.');
+            if ($plan['omitidos']) {
+                $this->warn($plan['omitidos'].' cuentas de otra empresa quedarán pendientes, sin cambios ni correos.');
+            }
             foreach (collect($plan['nuevos'])->countBy('puesto') as $puesto => $cantidad) {
                 [$turno, $entrada, $salida] = self::TURNOS[$puesto];
-                $dias = $puesto === 'directivo' ? self::ENTRE_SEMANA : config('importacion_personal.dias_docentes', []);
+                $dias = $puesto !== 'docente' ? self::ENTRE_SEMANA : config('importacion_personal.dias_docentes', []);
                 $dias = $dias ? implode(', ', $dias) : 'días docentes pendientes de confirmar';
                 $this->line("{$cantidad} {$puesto}: {$turno}, {$entrada} a {$salida} ({$dias}).");
             }
@@ -73,10 +78,10 @@ final class ImportarPersonal extends Command
                 return self::SUCCESS;
             }
 
-            $altas = DB::transaction(function () use ($empresaId, $personas, $plan, $alta, $perfil, $diasDocentes) {
+            $altas = DB::transaction(function () use ($empresaId, $personas, $plan, $alta, $perfil, $diasDocentes, $exclusiones) {
                 Empresa::query()->whereKey($empresaId)->lockForUpdate()->firstOrFail();
-                $vigente = $this->plan($empresaId, $personas);
-                if ($plan['centro']->id !== $vigente['centro']->id || $plan['nuevos'] !== $vigente['nuevos']) {
+                $vigente = $this->plan($empresaId, $personas, $exclusiones);
+                if ($plan['centro']->id !== $vigente['centro']->id || $plan['nuevos'] !== $vigente['nuevos'] || $plan['omitidos'] !== $vigente['omitidos']) {
                     throw new RuntimeException('Cambió la vista previa; vuelve a ejecutar la importación.');
                 }
 
@@ -101,7 +106,7 @@ final class ImportarPersonal extends Command
                 $altas = [];
                 foreach ($vigente['nuevos'] as $persona) {
                     [$turnoId, $puestoId] = $catalogos[$persona['puesto']];
-                    $dias = $persona['puesto'] === 'directivo' ? self::ENTRE_SEMANA : $diasDocentes;
+                    $dias = $persona['puesto'] !== 'docente' ? self::ENTRE_SEMANA : $diasDocentes;
                     $altas[$persona['fila']] = $alta->crear([
                         'empresa_id' => $empresaId,
                         'centro_id' => $vigente['centro']->id,
@@ -150,7 +155,7 @@ final class ImportarPersonal extends Command
             $n = $fila['fila'];
             if ($fila['nombre'] === '' || mb_strlen($fila['nombre']) > 255 || mb_strlen($fila['email']) > 255
                 || !filter_var($fila['email'], FILTER_VALIDATE_EMAIL) || !isset(self::TURNOS[$fila['puesto']])) {
-                throw new RuntimeException("Fila {$n}: revisa el nombre, el correo y que el puesto sea docente o directivo.");
+                throw new RuntimeException("Fila {$n}: revisa el nombre, el correo y que el puesto sea docente, directivo o administrativo.");
             }
             $correo = $fila['email'];
             if (isset($porCorreo[$correo]) && mb_strtolower($porCorreo[$correo]['nombre']) !== mb_strtolower($fila['nombre'])) {
@@ -164,7 +169,7 @@ final class ImportarPersonal extends Command
         return array_values($porCorreo);
     }
 
-    private function plan(int $empresaId, array $personas): array
+    private function plan(int $empresaId, array $personas, array $exclusiones): array
     {
         $empresa = Empresa::query()->find($empresaId);
         if (!$empresa) {
@@ -179,9 +184,19 @@ final class ImportarPersonal extends Command
         $usuarios = User::query()->whereIn(DB::raw('LOWER(email)'), $correos)->get()->groupBy(fn ($u) => mb_strtolower($u->email));
         $nuevos = [];
         $existentes = 0;
+        $omitidos = 0;
         foreach ($personas as $p) {
             $enPersonal = $personal->get($p['email'], collect());
             $enUsuarios = $usuarios->get($p['email'], collect());
+            if (isset($exclusiones[$p['email']])) {
+                if ($enPersonal->count() !== 1 || $enUsuarios->count() !== 1
+                    || (int) $enPersonal[0]->empresa_id !== $exclusiones[$p['email']]
+                    || (int) $enUsuarios[0]->personal_id !== (int) $enPersonal[0]->id) {
+                    throw new RuntimeException("Fila {$p['fila']}: cambió la cuenta excluida; revisa la lista antes de continuar.");
+                }
+                $omitidos++;
+                continue;
+            }
             if ($enPersonal->isEmpty() && $enUsuarios->isEmpty()) {
                 $nuevos[] = $p;
                 continue;
@@ -199,7 +214,32 @@ final class ImportarPersonal extends Command
             $this->horarioExistente($empresaId, $nombre, $entrada, $salida);
         }
 
-        return ['empresa' => $empresa, 'centro' => $centro, 'nuevos' => $nuevos, 'existentes' => $existentes];
+        return ['empresa' => $empresa, 'centro' => $centro, 'nuevos' => $nuevos, 'existentes' => $existentes, 'omitidos' => $omitidos];
+    }
+
+    private function leerExclusiones(string $directorio, int $empresaId, array $personas): array
+    {
+        // Lista privada opcional: correo => empresa de la cuenta que debe quedar intacta.
+        $nombre = $empresaId.'.excluir.json';
+        $archivo = $directorio.DIRECTORY_SEPARATOR.$nombre;
+        if (!file_exists($archivo) && !is_link($archivo)) {
+            return [];
+        }
+        if (realpath($archivo) !== $archivo || !is_file($archivo) || !is_readable($archivo) || filesize($archivo) > 32_768) {
+            throw new RuntimeException('La lista privada de exclusiones no es válida.');
+        }
+        $exclusiones = json_decode(file_get_contents($archivo), true);
+        if (!is_array($exclusiones)) {
+            throw new RuntimeException('La lista privada de exclusiones debe ser un JSON de correos y empresas.');
+        }
+        $correos = array_column($personas, 'email');
+        foreach ($exclusiones as $correo => $origen) {
+            if (!in_array($correo, $correos, true) || !is_int($origen) || $origen < 1 || $origen === $empresaId) {
+                throw new RuntimeException('La lista privada de exclusiones no corresponde a esta importación.');
+            }
+        }
+
+        return $exclusiones;
     }
 
     private function horarioExistente(int $empresaId, string $nombre, string $entrada, string $salida): ?HorarioEmpresa

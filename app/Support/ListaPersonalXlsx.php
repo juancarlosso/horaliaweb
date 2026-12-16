@@ -88,6 +88,7 @@ final class ListaPersonalXlsx
     {
         $encabezados = null;
         $personas = [];
+        $filasAntesDeEncabezado = 0;
         foreach ($hoja->sheetData->row as $renglon) {
             $numero = (int) $renglon['r'];
             $columnas = [];
@@ -111,13 +112,25 @@ final class ListaPersonalXlsx
                 continue;
             }
             if ($encabezados === null) {
-                $encabezados = [];
-                foreach (['personal', 'puesto', 'correo'] as $campo) {
-                    $coincidencias = array_keys(array_filter($columnas, fn ($v) => mb_strtolower(ltrim($v, "\xEF\xBB\xBF")) === $campo));
-                    if (count($coincidencias) !== 1) {
-                        throw new RuntimeException('El Excel debe tener exactamente una columna Personal, Puesto y Correo.');
+                $alias = [
+                    'personal' => ['personal', 'nombre'],
+                    'puesto' => ['puesto'],
+                    'correo' => ['correo', 'e-mail', 'email', 'correo electrónico'],
+                ];
+                $encontrados = [];
+                foreach ($alias as $campo => $equivalentes) {
+                    $coincidencias = array_keys(array_filter($columnas, fn ($v) => in_array(mb_strtolower(ltrim($v, "\xEF\xBB\xBF")), $equivalentes, true)));
+                    if (count($coincidencias) > 1) {
+                        throw new RuntimeException("Fila {$numero}: columna {$campo} repetida.");
                     }
-                    $encabezados[$campo] = $coincidencias[0];
+                    if ($coincidencias) {
+                        $encontrados[$campo] = $coincidencias[0];
+                    }
+                }
+                if (count($encontrados) === 3) {
+                    $encabezados = $encontrados;
+                } elseif (++$filasAntesDeEncabezado >= 5) {
+                    throw new RuntimeException('No se encontraron los encabezados Nombre o Personal, Puesto y Correo.');
                 }
                 continue;
             }
@@ -130,6 +143,9 @@ final class ListaPersonalXlsx
                 'puesto' => mb_strtolower($columnas[$encabezados['puesto']] ?? ''),
                 'email' => mb_strtolower($columnas[$encabezados['correo']] ?? ''),
             ];
+        }
+        if ($encabezados === null) {
+            throw new RuntimeException('No se encontraron los encabezados Nombre o Personal, Puesto y Correo.');
         }
         if (!$personas) {
             throw new RuntimeException('El Excel no contiene filas de personal.');

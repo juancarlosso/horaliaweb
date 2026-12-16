@@ -50,9 +50,13 @@ final class ImportarPersonalTest extends TestCase
         return $empresa;
     }
 
-    private function excel(array $filas): void
+    private function excel(array $filas, bool $conTitulo = false): void
     {
-        array_unshift($filas, ['Personal', 'Puesto', 'Correo']);
+        if ($conTitulo) {
+            array_unshift($filas, ['Table 1'], ['Nombre', 'Puesto', 'e-mail']);
+        } else {
+            array_unshift($filas, ['Personal', 'Puesto', 'Correo']);
+        }
         $xml = '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>';
         $strings = '<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">';
         $ind = 0;
@@ -149,6 +153,35 @@ final class ImportarPersonalTest extends TestCase
         $this->assertDatabaseCount('horarios_empresas', 0);
         Mail::assertNothingQueued();
         Notification::assertNothingSent();
+    }
+
+    public function test_acepta_formato_alterno_y_omite_solo_las_cuentas_aprobadas_de_otra_empresa(): void
+    {
+        $this->empresa();
+        $origen = Empresa::query()->create(['rfc' => 'BBB010101BBB', 'nombre' => 'Empresa anterior']);
+        $previo = Personal::create(['empresa_id' => $origen->id, 'nombre' => 'Persona previa', 'email' => 'previa@example.test', 'pin' => '00017']);
+        $usuarioPrevio = User::factory()->create(['email' => 'previa@example.test', 'personal_id' => $previo->id, 'profile' => 3]);
+        $this->excel([
+            ['Persona previa', 'Docente', 'previa@example.test'],
+            ['Nueva administrativa', 'Administrativo', 'nueva@example.test'],
+            ['Nuevo directivo', 'Directivo', 'directivo@example.test'],
+        ], true);
+        File::put($this->directorio.'/app/private/importaciones/198.excluir.json', json_encode(['previa@example.test' => $origen->id]));
+        $this->artisan('horalia:importar-personal', ['archivo' => '198.xlsx'])
+            ->expectsOutputToContain('1 cuentas de otra empresa quedarán pendientes')
+            ->expectsConfirmation('¿Confirmas las altas y sus correos de acceso para la empresa 198?', 'yes')
+            ->assertSuccessful();
+
+        $this->assertDatabaseCount('personal', 3);
+        $this->assertDatabaseCount('horarios_empresas', 1);
+        $this->assertEquals($origen->id, $previo->fresh()->empresa_id);
+        $this->assertSame('00017', $previo->fresh()->pin);
+        $nueva = Personal::where('email', 'nueva@example.test')->firstOrFail();
+        $this->assertSame('Administrativo', $nueva->puesto->nombre);
+        $this->assertSame('1@2@3@4@5', $nueva->laborados);
+        $this->assertStringStartsWith('08:00', $nueva->horarios()->firstOrFail()->entrada);
+        Mail::assertQueuedCount(2);
+        Notification::assertNotSentTo($usuarioPrevio, QueuedResetPassword::class);
     }
 
     public function test_no_importa_si_la_empresa_no_tiene_centros_activos(): void

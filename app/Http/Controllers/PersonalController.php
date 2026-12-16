@@ -16,6 +16,7 @@ use App\Models\Puesto;
 use App\Models\User;
 use App\Models\UserEmpresa;
 use App\Support\DataTable;
+use App\Services\AltaPersonal;
 use Illuminate\Http\Request;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Arr;
@@ -147,13 +148,11 @@ class PersonalController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(Request $request, AltaPersonal $alta)
     {
         $data = $this->validatedData($request);
         $this->authorizeManageableCompany($request, (int) $data['empresa_id']);
         $personalData = Arr::only($data, ['empresa_id', 'centro_id', 'departamento_id', 'puesto_id', 'codigo', 'nombre', 'email', 'sexo', 'pin']);
-        $personalData['pin'] = $personalData['pin'] ?: $this->generatePin();
-        $personalData['laborados'] = $this->laboradosValue($data['laborados']);
         $newPhotoPath = $this->uploadPhoto($request, (int) $data['empresa_id']);
 
         if ($request->hasFile('foto') && !$newPhotoPath) {
@@ -165,24 +164,10 @@ class PersonalController extends Controller
         }
 
         try {
-            $empleado = DB::transaction(function () use ($personalData, $data) {
-                $empleado = Personal::create($personalData);
-                $usuario = User::create([
-                    'name' => $personalData['nombre'],
-                    'email' => $personalData['email'],
-                    'profile' => (int) $data['profile'],
-                    'password' => Str::random(48),
-                    'personal_id' => $empleado->id,
-                ]);
-                UserEmpresa::create([
-                    'user_id' => $usuario->id,
-                    'empresa_id' => $personalData['empresa_id'],
-                    'control_total' => (int) $data['profile'] === $this->administratorProfileId(),
-                ]);
-                $this->syncWorkSchedules($empleado, $data['laborados'], $data['horarios'], $data['modalidades'] ?? [], $data['trabaja_festivos'] ?? [], (int) $data['empresa_id']);
-
-                return $empleado;
-            });
+            $empleado = $alta->crear(
+                $personalData, (int) $data['profile'], $data['laborados'], $data['horarios'],
+                $data['modalidades'] ?? [], $data['trabaja_festivos'] ?? [],
+            );
         } catch (Throwable $exception) {
             $this->deletePhoto($newPhotoPath);
             if ($this->isPinCollision($exception)) {
@@ -194,21 +179,11 @@ class PersonalController extends Controller
         }
 
         $message = 'El personal se creó correctamente.';
-        try {
-            Mail::to($empleado->email, $empleado->nombre)->queue(new ChecadorPinMail(
-                recipientName: (string) $empleado->nombre,
-                pin: (string) $empleado->pin,
-                companyName: (string) ($empleado->empresa?->nombre ?? config('app.name', 'Horalia')),
-            ));
-        } catch (Throwable $exception) {
-            report($exception);
-        }
-
-        $mailStatus = Password::sendResetLink(['email' => $empleado->email]);
+        $resultado = $alta->enviarAcceso($empleado);
+        $mailStatus = $resultado['password'];
         if ($mailStatus === Password::RESET_LINK_SENT) {
             $message .= ' También enviamos un enlace para crear su contraseña e ingresar.';
         } else {
-            report(new \RuntimeException('No fue posible enviar el correo de acceso inicial: ' . $mailStatus));
             $message .= ' No se pudo enviar el correo de acceso; puede reenviarse desde recuperación de contraseña.';
         }
 
@@ -560,15 +535,6 @@ class PersonalController extends Controller
         }
 
         return implode('@', $dayNumbers);
-    }
-
-    private function generatePin(): string
-    {
-        do {
-            $pin = str_pad((string) random_int(0, 99999), 5, '0', STR_PAD_LEFT);
-        } while (Personal::query()->where('pin', $pin)->exists());
-
-        return $pin;
     }
 
     private function isPinCollision(Throwable $exception): bool

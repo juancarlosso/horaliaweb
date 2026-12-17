@@ -9,6 +9,7 @@ use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use App\Mail\EmailSubject;
+use App\Services\CapacidadApp;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -34,20 +35,26 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
-        $appRateResponse = static fn (Request $request, array $headers) => response()->json([
-            'success' => false,
-            'message' => 'Hay demasiadas solicitudes. Espera un momento antes de volver a intentar.',
-        ], 429, $headers);
+        $respuestaApp = static fn (string $tipo) => static function (Request $request, array $headers) use ($tipo) {
+            app(CapacidadApp::class)->bloqueo($request, $tipo);
 
-        RateLimiter::for('app-login', function (Request $request) use ($appRateResponse) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Hay demasiadas solicitudes. Espera un momento antes de volver a intentar.',
+            ], 429, $headers);
+        };
+        $appRateResponse = $respuestaApp('capacidad');
+        $appSecurityResponse = $respuestaApp('proteccion');
+
+        RateLimiter::for('app-login', function (Request $request) use ($appRateResponse, $appSecurityResponse) {
             $input = $request->input('email');
             $email = is_string($input) ? mb_strtolower(trim($input)) : '';
 
             return [
-                Limit::perMinute(60)->by('app-login-total-ip:' . $request->ip())->response($appRateResponse),
+                Limit::perMinute(CapacidadApp::MINUTO)->by('app-login-total-ip:' . $request->ip())->response($appRateResponse),
                 Limit::perMinute(20)->by('app-login-failed-ip:' . $request->ip())
-                    ->after(static fn ($response) => $response->getStatusCode() === 401)->response($appRateResponse),
-                Limit::perMinute(5)->by('app-login-email:' . hash('sha256', $email))->response($appRateResponse),
+                    ->after(static fn ($response) => $response->getStatusCode() === 401)->response($appSecurityResponse),
+                Limit::perMinute(5)->by('app-login-email:' . hash('sha256', $email))->response($appSecurityResponse),
             ];
         });
 
@@ -57,12 +64,12 @@ class AppServiceProvider extends ServiceProvider
         $operationKey = static fn (Request $request) => $request->routeIs('api.app.pauses.*') ? 'pause' : 'attendance';
         $capacity = static function (string $key) use ($appRateResponse): array {
             return [
-                Limit::perMinute(60)->by($key . ':minute')->response($appRateResponse),
-                Limit::perHour(600)->by($key . ':hour')->response($appRateResponse),
+                Limit::perMinute(CapacidadApp::MINUTO)->by($key . ':minute')->response($appRateResponse),
+                Limit::perHour(CapacidadApp::HORA)->by($key . ':hour')->response($appRateResponse),
             ];
         };
 
-        RateLimiter::for('app-attendance-pin', function (Request $request) use ($sessionKey, $operationKey, $capacity, $appRateResponse) {
+        RateLimiter::for('app-attendance-pin', function (Request $request) use ($sessionKey, $operationKey, $capacity, $appSecurityResponse) {
             $tokenId = $sessionKey($request);
             // Attendance and pause verification use the same PIN namespace. Share
             // the failed-attempt budget so switching flows does not reset it.
@@ -70,8 +77,8 @@ class AppServiceProvider extends ServiceProvider
 
             return [
                 ...$capacity('app-pin-check:' . $operationKey($request) . ':' . $tokenId),
-                Limit::perMinute(8)->by('app-pin-failed-minute:' . $tokenId)->after($invalidPin)->response($appRateResponse),
-                Limit::perHour(30)->by('app-pin-failed-hour:' . $tokenId)->after($invalidPin)->response($appRateResponse),
+                Limit::perMinute(8)->by('app-pin-failed-minute:' . $tokenId)->after($invalidPin)->response($appSecurityResponse),
+                Limit::perHour(30)->by('app-pin-failed-hour:' . $tokenId)->after($invalidPin)->response($appSecurityResponse),
             ];
         });
 

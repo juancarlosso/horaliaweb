@@ -28,6 +28,14 @@
     .admin-chart-bar:hover { fill:#3f57d2; }
     .admin-chart-legend { display:flex; align-items:center; gap:.5rem; padding:0 1.25rem 1rem; color:var(--body-text-muted); font-size:.8rem; }
     .admin-chart-legend span { width:18px; height:3px; border-radius:2px; background:#536df5; }
+    .capacity-card { margin-bottom:1.25rem; }
+    .capacity-table { margin:0; min-width:640px; }
+    .capacity-table th, .capacity-table td { padding:.65rem 1rem; vertical-align:middle; }
+    .capacity-state { display:inline-block; padding:.2rem .6rem; border-radius:100px; font-size:.76rem; font-weight:750; white-space:nowrap; }
+    .capacity-state.normal { color:#087457; background:#d9f6ec; }
+    .capacity-state.cerca { color:#7d5200; background:#fff0c2; }
+    .capacity-state.limite { color:#9b2218; background:#ffe3df; }
+    .capacity-state.sin-datos { color:#475467; background:#eef0f3; }
     @media(max-width:900px) { .admin-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
     @media(max-width:575px) { .admin-metrics { grid-template-columns:1fr 1fr; gap:.6rem; } .admin-metric { align-items:flex-start; flex-direction:column; padding:.85rem; } .admin-metric-value { font-size:1.2rem; } .admin-chart-heading { flex-direction:column; } .admin-chart-filters { display:grid; grid-template-columns:1fr 1fr; } .admin-chart-filter:first-child { grid-column:1/-1; } }
 </style>
@@ -65,6 +73,8 @@
             </div>
         </article>
     </section>
+
+    @include('dashboard.partials.capacidad-app')
 
     <section class="admin-chart-card" aria-labelledby="admin-chart-title">
         <header class="admin-chart-heading"><div><h2 id="admin-chart-title">{{ $chartLabel }} por día</h2><p>{{ $chartMonthName }} {{ $chartYear }} · {{ number_format($chartMonthlyTotal) }} registros en el periodo</p></div></header>

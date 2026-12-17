@@ -8,6 +8,7 @@ use App\Models\IntentoPago;
 use App\Models\Personal;
 use App\Models\TransferenciaPago;
 use App\Services\RegistroAsistenciaService;
+use App\Services\CapacidadApp;
 use App\Services\StripeCardService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -364,6 +365,7 @@ class DashboardController extends Controller
 
         return [
             'isSystemAdminDashboard' => true,
+            'capacidadApp' => app(CapacidadApp::class)->resumenHoy(),
             'wasabiUsedBytes' => $this->wasabiUsedBytes($bucket, $prefix),
             'companyTotals' => $companyTotals,
             'chartMetric' => $metric,

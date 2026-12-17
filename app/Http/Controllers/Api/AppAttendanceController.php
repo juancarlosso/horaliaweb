@@ -25,10 +25,12 @@ class AppAttendanceController extends Controller
         [$user, $companyIds] = $this->authorizedCompany($request);
         $matches = $this->personalsForPin($data['pin'], $companyIds);
         if ($matches->count() > 1) {
+            $request->attributes->set('app_pin_invalid', true);
             return response()->json(['success' => false, 'message' => 'Este PIN está asignado a más de un colaborador de tus empresas. Contacta a tu administrador.'], 422);
         }
         $personal = $matches->first();
         if (! $personal) {
+            $request->attributes->set('app_pin_invalid', true);
             return response()->json(['success' => false, 'message' => 'PIN no reconocido.'], 422);
         }
 
@@ -125,11 +127,13 @@ class AppAttendanceController extends Controller
         [$user, $companyIds] = $this->authorizedCompany($request);
         $matches = $this->personalsForPin($data['pin'], $companyIds);
         if ($matches->count() > 1) {
+            $request->attributes->set('app_pin_invalid', true);
             return response()->json(['success' => false, 'message' => 'Este PIN está asignado a más de un colaborador de tus empresas. Contacta a tu administrador.'], 422);
         }
         $personal = $matches->first();
 
         if (! $personal) {
+            $request->attributes->set('app_pin_invalid', true);
             return response()->json(['success' => false, 'message' => 'PIN no reconocido.'], 422);
         }
         $companyId = (int) $personal->empresa_id;

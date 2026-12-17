@@ -34,22 +34,49 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
 
-        RateLimiter::for('app-login', function (Request $request) {
-            $email = mb_strtolower(trim((string) $request->input('email')));
+        $appRateResponse = static fn (Request $request, array $headers) => response()->json([
+            'success' => false,
+            'message' => 'Hay demasiadas solicitudes. Espera un momento antes de volver a intentar.',
+        ], 429, $headers);
+
+        RateLimiter::for('app-login', function (Request $request) use ($appRateResponse) {
+            $input = $request->input('email');
+            $email = is_string($input) ? mb_strtolower(trim($input)) : '';
 
             return [
-                Limit::perMinute(20)->by('app-login-ip:' . $request->ip()),
-                Limit::perMinute(5)->by('app-login-email:' . hash('sha256', $email)),
+                Limit::perMinute(60)->by('app-login-total-ip:' . $request->ip())->response($appRateResponse),
+                Limit::perMinute(20)->by('app-login-failed-ip:' . $request->ip())
+                    ->after(static fn ($response) => $response->getStatusCode() === 401)->response($appRateResponse),
+                Limit::perMinute(5)->by('app-login-email:' . hash('sha256', $email))->response($appRateResponse),
             ];
         });
 
-        RateLimiter::for('app-attendance-pin', function (Request $request) {
-            $tokenId = (string) ($request->user()?->currentAccessToken()?->getKey() ?? 'unauthenticated');
+        $sessionKey = static fn (Request $request) => (string) (
+            $request->user()?->currentAccessToken()?->getKey() ?? 'unauthenticated'
+        );
+        $operationKey = static fn (Request $request) => $request->routeIs('api.app.pauses.*') ? 'pause' : 'attendance';
+        $capacity = static function (string $key) use ($appRateResponse): array {
+            return [
+                Limit::perMinute(60)->by($key . ':minute')->response($appRateResponse),
+                Limit::perHour(600)->by($key . ':hour')->response($appRateResponse),
+            ];
+        };
+
+        RateLimiter::for('app-attendance-pin', function (Request $request) use ($sessionKey, $operationKey, $capacity, $appRateResponse) {
+            $tokenId = $sessionKey($request);
+            // Attendance and pause verification use the same PIN namespace. Share
+            // the failed-attempt budget so switching flows does not reset it.
+            $invalidPin = static fn ($response) => $request->attributes->get('app_pin_invalid') === true;
 
             return [
-                Limit::perMinute(8)->by('app-attendance-minute:' . $tokenId),
-                Limit::perHour(30)->by('app-attendance-hour:' . $tokenId),
+                ...$capacity('app-pin-check:' . $operationKey($request) . ':' . $tokenId),
+                Limit::perMinute(8)->by('app-pin-failed-minute:' . $tokenId)->after($invalidPin)->response($appRateResponse),
+                Limit::perHour(30)->by('app-pin-failed-hour:' . $tokenId)->after($invalidPin)->response($appRateResponse),
             ];
+        });
+
+        RateLimiter::for('app-attendance-write', static function (Request $request) use ($sessionKey, $operationKey, $capacity) {
+            return $capacity('app-action:' . $operationKey($request) . ':' . $sessionKey($request));
         });
 
         ResetPassword::toMailUsing(function ($notifiable, string $token) {

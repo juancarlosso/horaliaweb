@@ -209,6 +209,26 @@ class AppAuthenticationTest extends TestCase
         ])->assertTooManyRequests();
     }
 
+    public function test_different_companies_can_log_in_from_the_same_ip_during_a_rush(): void
+    {
+        for ($i = 0; $i < 24; $i++) {
+            [$user] = $this->administrator();
+            $this->postJson('/api/app/login', [
+                'email' => $user->email, 'password' => 'correct-password',
+            ])->assertOk();
+        }
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->postJson('/api/app/login', [
+                'email' => 'missing'.$i.'@example.test', 'password' => 'wrong-password',
+            ])->assertUnauthorized();
+        }
+
+        $this->postJson('/api/app/login', [
+            'email' => 'missing-last@example.test', 'password' => 'wrong-password',
+        ])->assertTooManyRequests()->assertHeader('Retry-After');
+    }
+
     public function test_existing_web_login_still_uses_the_session_flow(): void
     {
         [$user] = $this->administrator();

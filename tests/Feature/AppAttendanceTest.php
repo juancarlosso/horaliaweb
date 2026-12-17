@@ -298,6 +298,59 @@ class AppAttendanceTest extends TestCase
         $this->assertSame(0, AsistenciaPausa::query()->whereNull('fin')->count());
     }
 
+    public function test_mobile_kiosk_can_record_24_arrivals_in_one_minute_with_one_session(): void
+    {
+        $this->travelTo(Carbon::parse('2026-07-06 09:00:00', 'America/Mexico_City'));
+        [$user, $company] = $this->administrator();
+        $center = Centro::query()->create([
+            'empresa_id' => $company->id, 'nombre' => 'Centro móvil', 'activo' => true,
+            'timezone' => 'America/Mexico_City',
+        ]);
+        $token = $this->login($user);
+
+        for ($i = 0; $i < 24; $i++) {
+            $pin = (string) (21000 + $i);
+            $personal = Personal::query()->create([
+                'empresa_id' => $company->id, 'centro_id' => $center->id,
+                'nombre' => 'Colaborador de prueba '.$i, 'pin' => $pin, 'activo' => true, 'laborados' => '1',
+            ]);
+            $personal->horarios()->create(['dia' => 1, 'entrada' => '08:00:00', 'salida' => '17:00:00']);
+
+            $proof = $this->withToken($token)->postJson('/api/app/attendance/verify-pin', ['pin' => $pin])
+                ->assertOk()->json('data.proof');
+            $this->withToken($token)->postJson('/api/app/attendance/mark', ['pin' => $pin, 'proof' => $proof])
+                ->assertOk()->assertJsonPath('data.kind', 'entrada');
+        }
+
+        $this->assertSame(24, Asistencia::query()->count());
+    }
+
+    public function test_wrong_pin_budget_is_shared_across_pin_flows_but_not_between_sessions(): void
+    {
+        [$user, $company] = $this->administrator();
+        $token = $this->login($user);
+
+        foreach (range(1, 4) as $minute) {
+            for ($i = 0; $i < ($minute === 4 ? 6 : 8); $i++) {
+                $path = $i % 2 ? '/api/app/pauses/verify-pin' : '/api/app/attendance/verify-pin';
+                $this->withToken($token)->postJson($path, ['pin' => '99999'])
+                    ->assertUnprocessable()->assertJsonPath('message', 'PIN no reconocido.');
+            }
+            $blocked = $this->withToken($token)->postJson('/api/app/pauses/verify-pin', ['pin' => '99999'])
+                ->assertTooManyRequests()->assertHeader('Retry-After');
+            $this->assertGreaterThan(0, (int) $blocked->headers->get('Retry-After'));
+            $this->travel(61)->seconds();
+        }
+
+        // Confirm the hourly limit still holds after the short window resets.
+        $this->withToken($token)->postJson('/api/app/attendance/verify-pin', ['pin' => '99999'])
+            ->assertTooManyRequests();
+        $otherToken = $user->createToken('equipo-independiente', ['horalia-app', 'empresa:'.$company->id])->plainTextToken;
+        Auth::forgetGuards();
+        $this->withToken($otherToken)->postJson('/api/app/attendance/verify-pin', ['pin' => '99999'])
+            ->assertUnprocessable()->assertJsonPath('message', 'PIN no reconocido.');
+    }
+
     private function administrator(): array
     {
         $company = Empresa::query()->create([

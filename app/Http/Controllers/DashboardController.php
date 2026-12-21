@@ -217,7 +217,15 @@ class DashboardController extends Controller
     {
         abort_unless((int) $request->user()->profile === 1, 403);
 
-        $companies = Empresa::query()->orderBy('nombre')->get();
+        $filters = $request->validate([
+            'estado' => ['nullable', 'in:activas,inactivas'],
+        ]);
+        $estado = $filters['estado'] ?? 'activas';
+        $companies = Empresa::query()
+            ->where('activa', $estado === 'activas')
+            ->withCount(['intentosPago as pagos_count' => fn ($query) => $query->where('resultado', 'exitoso')])
+            ->orderBy('nombre')
+            ->get();
         $localPaymentMethodCounts = DB::table('payment_method_consents')
             ->select('empresa_id', DB::raw('COUNT(*) as total'))
             ->groupBy('empresa_id')
@@ -258,6 +266,7 @@ class DashboardController extends Controller
 
         return view('dashboard.summary', [
             'companies' => $companies,
+            'estado' => $estado,
             'navigation' => self::navigation(),
             'activeSection' => 'summary',
         ]);

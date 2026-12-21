@@ -7,6 +7,9 @@
     .admin-summary-heading h1 { margin:0 0 .35rem; color:var(--body-text); font-size:1.5rem; font-weight:800; }
     .admin-summary-heading p { margin:0; color:var(--body-text-muted); font-size:.875rem; }
     .admin-summary-count { color:var(--body-text-muted); font-size:.8rem; }
+    .admin-summary-filter { display:flex; align-items:center; gap:.65rem; margin:0 0 1rem; }
+    .admin-summary-filter label { color:var(--body-text); font-size:.875rem; font-weight:700; }
+    .admin-summary-filter select { width:auto; min-width:145px; }
     .admin-summary-table { min-width:700px; }
     .admin-summary-table th:not(:first-child),.admin-summary-table td:not(:first-child) { text-align:center; }
     .bs-table.hover.admin-summary-table tbody tr td { transition:background-color .15s ease,box-shadow .15s ease; }
@@ -25,8 +28,17 @@
 
 <section class="admin-summary-page">
     <header class="admin-summary-heading">
-        <div><h1>Resumen</h1><p>Totales por empresa de centros de trabajo, personal, asistencias y métodos de pago.</p></div>
+        <div><h1>Resumen</h1><p>Totales por empresa de pagos, centros de trabajo, personal, asistencias y métodos de pago.</p></div>
     </header>
+
+    <form class="admin-summary-filter" method="GET" action="{{ route('admin.summary') }}">
+        <label for="summary-estado">Empresas</label>
+        <select class="form-control" id="summary-estado" name="estado" onchange="this.form.submit()">
+            <option value="activas" @selected($estado === 'activas')>ACTIVAS</option>
+            <option value="inactivas" @selected($estado === 'inactivas')>INACTIVAS</option>
+        </select>
+        <noscript><button type="submit">Filtrar</button></noscript>
+    </form>
 
     <div class="card-hr">
         <div class="card-hd">
@@ -34,13 +46,14 @@
             <span class="admin-summary-count">{{ number_format($companies->count()) }} {{ $companies->count() === 1 ? 'empresa' : 'empresas' }}</span>
         </div>
         @if($companies->isEmpty())
-            <div class="admin-summary-empty">Todavía no hay empresas registradas.</div>
+            <div class="admin-summary-empty">No hay empresas {{ $estado }}.</div>
         @else
             <div class="table-wrap">
                 <table class="bs-table hover admin-summary-table">
                     <thead>
                         <tr>
                             <th scope="col" aria-sort="ascending"><button class="admin-sort-button" type="button" data-sort-key="empresa" data-sort-type="text" aria-pressed="true">Empresa<span class="admin-sort-indicator" aria-hidden="true">↑</span></button></th>
+                            <th scope="col"><button class="admin-sort-button" type="button" data-sort-key="pagos" data-sort-type="number" aria-pressed="false">Pagos<span class="admin-sort-indicator" aria-hidden="true">↕</span></button></th>
                             <th scope="col"><button class="admin-sort-button" type="button" data-sort-key="centros" data-sort-type="number" aria-pressed="false"><abbr title="Centros de trabajo">CT</abbr><span class="admin-sort-indicator" aria-hidden="true">↕</span></button></th>
                             <th scope="col"><button class="admin-sort-button" type="button" data-sort-key="personal" data-sort-type="number" aria-pressed="false"><abbr title="Personal">PRSN</abbr><span class="admin-sort-indicator" aria-hidden="true">↕</span></button></th>
                             <th scope="col"><button class="admin-sort-button" type="button" data-sort-key="asistencias" data-sort-type="number" aria-pressed="false"><abbr title="Registros de asistencia">RAST</abbr><span class="admin-sort-indicator" aria-hidden="true">↕</span></button></th>
@@ -51,6 +64,7 @@
                         @foreach($companies as $company)
                             <tr>
                                 <td data-sort-value="{{ $company->nombre ?: 'Empresa #' . $company->id }}"><span class="admin-summary-company">{{ $company->nombre ?: 'Empresa #' . $company->id }}</span></td>
+                                <td class="admin-summary-number" data-sort-value="{{ $company->pagos_count }}">{{ number_format($company->pagos_count) }}</td>
                                 <td class="admin-summary-number" data-sort-value="{{ $company->centros_count }}">{{ number_format($company->centros_count) }}</td>
                                 <td class="admin-summary-number" data-sort-value="{{ $company->personal_count }}">{{ number_format($company->personal_count) }}</td>
                                 <td class="admin-summary-number" data-sort-value="{{ $company->asistencias_count }}">{{ number_format($company->asistencias_count) }}</td>

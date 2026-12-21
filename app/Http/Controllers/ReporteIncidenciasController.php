@@ -51,14 +51,14 @@ class ReporteIncidenciasController extends Controller
             if ($search !== '') {
                 $allRows = $allRows->filter(function (array $row) use ($search, $labels) {
                     $date = substr($row['fecha'], 8, 2).'/'.substr($row['fecha'], 5, 2).'/'.substr($row['fecha'], 0, 4);
-                    $text = implode(' ', [$row['fecha'], $date, $row['empleado'], $row['codigo'], $labels[$row['tipo']], $row['detalle']]);
+                    $text = implode(' ', [$row['fecha'], $date, $row['empleado'], $row['codigo'], $row['etiqueta'] ?? $labels[$row['tipo']], $row['detalle']]);
 
                     return str_contains(Str::lower($text), $search);
                 });
             }
             if ($sort !== null) {
                 $allRows = $allRows->sortBy(
-                    fn (array $row) => $sort === 'tipo' ? $labels[$row['tipo']] : $row[$sort],
+                    fn (array $row) => $sort === 'tipo' ? ($row['etiqueta'] ?? $labels[$row['tipo']]) : $row[$sort],
                     SORT_NATURAL | SORT_FLAG_CASE,
                     $direction === 'desc',
                 );
@@ -80,7 +80,8 @@ class ReporteIncidenciasController extends Controller
             'reports' => $this->reportHistory($request, ReporteGenerado::INCIDENCIAS),
             'types' => ReporteIncidenciasService::TYPES, 'labels' => ReporteIncidenciasService::LABELS, 'descriptions' => ReporteIncidenciasService::DESCRIPTIONS,
             'typeColors' => [
-                'retardos' => '#F59E0B', 'posibles_faltas' => '#EF4444', 'salidas_pendientes' => '#06B6D4',
+                'fuera_rango_entrada' => '#EA580C', 'fuera_rango_salida' => '#DC2626',
+                'salidas_anticipadas' => '#B45309', 'retardos' => '#F59E0B', 'posibles_faltas' => '#EF4444', 'salidas_pendientes' => '#06B6D4',
                 'vacaciones' => '#8B5CF6', 'vacaciones_trabajadas' => '#10B981', 'festivos_trabajados' => '#4F6EF7',
                 'incapacidades' => '#E11D48', 'incapacidades_trabajadas' => '#BE123C',
             ],

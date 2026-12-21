@@ -33,6 +33,7 @@ class DashboardController extends Controller
         'reloj-checador' => ['label' => 'Reloj Checador', 'icon' => 'tablet-screen-button', 'group' => 'Operación'],
         'vacaciones' => ['label' => 'Vacaciones', 'icon' => 'umbrella-beach', 'group' => 'Operación'],
         'incapacidades' => ['label' => 'Incapacidades', 'icon' => 'briefcase-medical', 'group' => 'Operación'],
+        'justificaciones' => ['label' => 'Justificaciones', 'icon' => 'clipboard-check', 'group' => 'Operación', 'route' => 'justificaciones.index'],
         'horas-extras' => ['label' => 'Horas Extras', 'icon' => 'user-clock', 'group' => 'Operación'],
         'reportes-general' => ['label' => 'General', 'icon' => 'chart-line', 'group' => 'REPORTES'],
         'reportes-horas-trabajadas' => ['label' => 'Horas trabajadas', 'icon' => 'business-time', 'group' => 'REPORTES', 'route' => 'reportes.horas-trabajadas.index'],
@@ -49,6 +50,10 @@ class DashboardController extends Controller
         }
         if (! $user || ! in_array((int) $user->profile, [1, 2], true)) unset($sections['incapacidades'], $sections['horas-extras']);
         if (! $user || ! in_array((int) $user->profile, [1, 2], true)) unset($sections['reportes-incidencias'], $sections['reportes-horas-trabajadas']);
+
+        if ((int) $user?->profile !== 2 || !$user->empresas()->wherePivot('control_total', true)->exists()) {
+            unset($sections['justificaciones']);
+        }
 
         return $sections;
     }

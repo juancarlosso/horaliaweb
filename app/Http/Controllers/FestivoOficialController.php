@@ -37,7 +37,7 @@ class FestivoOficialController extends Controller
     public function store(Request $request)
     {
         $this->authorizeAdmin($request);
-        FestivoOficial::create($this->validatedData($request));
+        \Illuminate\Support\Facades\DB::transaction(fn () => FestivoOficial::create($this->validatedData($request)));
         return redirect()->route('festivos-oficiales.index', ['anio' => substr($request->input('fecha'), 0, 4)])->with('status', 'El festivo se agregó correctamente.');
     }
 
@@ -51,7 +51,7 @@ class FestivoOficialController extends Controller
     {
         $this->authorizeAdmin($request);
         $record = FestivoOficial::findOrFail($festivo);
-        $record->update($this->validatedData($request, $record));
+        \Illuminate\Support\Facades\DB::transaction(fn () => $record->update($this->validatedData($request, $record)));
         return redirect()->route('festivos-oficiales.index', ['anio' => substr($record->fecha->format('Y-m-d'), 0, 4)])->with('status', 'El festivo se actualizó correctamente.');
     }
 
@@ -60,7 +60,7 @@ class FestivoOficialController extends Controller
         $this->authorizeAdmin($request);
         $record = FestivoOficial::findOrFail($festivo);
         $year = $record->fecha->format('Y');
-        $record->delete();
+        \Illuminate\Support\Facades\DB::transaction(fn () => $record->delete());
         return redirect()->route('festivos-oficiales.index', ['anio' => $year])->with('status', 'El festivo se eliminó correctamente.');
     }
 

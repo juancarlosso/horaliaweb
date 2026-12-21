@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Services\Justificaciones\Clasificacion;
 use App\Models\ReporteGenerado;
 use App\Services\ReporteAsistenciasSnapshot;
 use App\Support\DatosFiscalesReporte;
@@ -21,15 +22,15 @@ class ReporteDepartamentoExport extends ReporteExcelExport
             $company,
             'Resumen',
             fn ($path, $hasLogo) => $this->writeSheet(
-                $path, $metadata, ['Departamento', ...array_values($indicators)], [30, 15, 19, 22, 18, 22],
+                $path, $metadata, ['Departamento', ...array_values($indicators), 'Clasificación'], [30, 15, 19, 22, 18, 22, 65],
                 $this->summaryRows($reporte), $hasLogo,
             ),
             fallbackLogoPath: public_path('assets/logos/logoLN.png'),
             additionalSheets: [
                 'Detalle' => fn ($path) => $this->writeSheet($path, [],
                     ['Departamento', 'Personal', 'Fecha', 'Entrada', 'Retardo (min)', 'Rango entrada', 'Salida',
-                        'Salida temprana (min)', 'Rango salida', 'Fuera de rango', 'Sin salida'],
-                    [28, 32, 16, 13, 18, 20, 13, 23, 20, 18, 15], $this->detailRows($reporte, $snapshot)),
+                        'Salida temprana (min)', 'Rango salida', 'Fuera de rango', 'Sin salida', 'Irregularidades'],
+                    [28, 32, 16, 13, 18, 20, 13, 23, 20, 18, 15, 65], $this->detailRows($reporte, $snapshot)),
             ],
         );
     }
@@ -42,9 +43,11 @@ class ReporteDepartamentoExport extends ReporteExcelExport
     private function summaryRows(ReporteGenerado $reporte): iterable
     {
         foreach ($reporte->resumen['departamentos'] as $department) {
-            yield [$department['nombre'], ...array_map(fn ($key) => $department[$key], array_keys(ReporteAsistenciasSnapshot::INDICADORES))];
+            $detalle = collect($department['clasificaciones'] ?? [])->map(fn ($n, $label) => "$label · $n")->implode(' | ');
+            yield [$department['nombre'], ...array_map(fn ($key) => $department[$key], array_keys(ReporteAsistenciasSnapshot::INDICADORES)), $detalle];
         }
-        yield ['Total', ...array_map(fn ($key) => $reporte->resumen['totales'][$key], array_keys(ReporteAsistenciasSnapshot::INDICADORES))];
+        $total = collect($reporte->resumen['totales']['clasificaciones'] ?? [])->map(fn ($n, $label) => "$label · $n")->implode(' | ');
+        yield ['Total', ...array_map(fn ($key) => $reporte->resumen['totales'][$key], array_keys(ReporteAsistenciasSnapshot::INDICADORES)), $total];
     }
 
     private function detailRows(ReporteGenerado $reporte, ReporteAsistenciasSnapshot $snapshot): iterable
@@ -57,6 +60,7 @@ class ReporteDepartamentoExport extends ReporteExcelExport
                 $record->rango_entrada, $record->salida?->format('H:i'), (int) $record->minutos_salida_temprano,
                 $record->rango_salida, $fila->datos['indicadores']['out_of_range'] ? 'Sí' : 'No',
                 $fila->datos['indicadores']['without_exit'] ? 'Sí' : 'No',
+                Clasificacion::detalle($record),
             ];
         }
     }

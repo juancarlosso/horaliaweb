@@ -59,7 +59,7 @@ class IncapacidadesController extends Controller
     public function cancel(Request $request, int $incapacidad)
     {
         $record = Incapacidad::whereIn('empresa_id',$this->companyIds($request, true))->findOrFail($incapacidad);
-        if ($record->estado === 'vigente') $record->update(['estado'=>'cancelada','cancelado_por_user_id'=>$request->user()->id,'cancelado_en'=>now()]);
+        if ($record->estado === 'vigente') \Illuminate\Support\Facades\DB::transaction(fn () => $record->update(['estado'=>'cancelada','cancelado_por_user_id'=>$request->user()->id,'cancelado_en'=>now()]));
         return back()->with('success','La incapacidad fue cancelada. El historial y sus comprobantes se conservaron.');
     }
 

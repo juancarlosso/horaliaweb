@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Services\Justificaciones\Clasificacion;
 use App\Models\Empresa;
 use App\Services\ReporteIncidenciasService;
 use App\Support\DatosFiscalesReporte;
@@ -14,7 +15,9 @@ class ReporteIncidenciasExport extends ReporteExcelExport
     private const HEADINGS = ['Fecha', 'Empleado', 'Código', 'Tipo de incidencia', 'Detalle'];
 
     private const TYPE_STYLES = [
+        'fuera_rango_entrada' => 4, 'fuera_rango_salida' => 4,
         'retardos' => 4,
+        'salidas_anticipadas' => 4,
         'posibles_faltas' => 5,
         'salidas_pendientes' => 6,
         'vacaciones' => 7,
@@ -101,7 +104,7 @@ class ReporteIncidenciasExport extends ReporteExcelExport
                 date('d/m/Y', strtotime($row['fecha'])),
                 $row['empleado'],
                 $row['codigo'] ?: '-',
-                ReporteIncidenciasService::LABELS[$row['tipo']],
+                isset($row['etiqueta']) ? Clasificacion::texto($row) : ReporteIncidenciasService::LABELS[$row['tipo']],
                 $row['detalle'],
             ];
             $styles = [0, 0, 0, self::TYPE_STYLES[$row['tipo']] ?? 0, 10];

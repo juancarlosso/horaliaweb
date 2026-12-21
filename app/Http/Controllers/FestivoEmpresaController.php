@@ -76,7 +76,7 @@ class FestivoEmpresaController extends Controller
         $this->authorizeProfile($request);
         $data = $this->validatedData($request);
         abort_unless(in_array((int) $data['empresa_id'], $this->companyIdsFor($request), true), 403);
-        FestivoEmpresa::create($data);
+        \Illuminate\Support\Facades\DB::transaction(fn () => FestivoEmpresa::create($data));
         return redirect()->route('festivos.index', ['empresa_id' => $data['empresa_id'], 'anio' => substr($data['fecha'], 0, 4)])
             ->with('status', 'El festivo empresarial se agregó correctamente.');
     }
@@ -99,7 +99,7 @@ class FestivoEmpresaController extends Controller
         $record = FestivoEmpresa::query()->whereIn('empresa_id', $companies->modelKeys())->findOrFail($festivo);
         $data = $this->validatedData($request, $record);
         abort_unless(in_array((int) $data['empresa_id'], $companies->modelKeys(), true), 403);
-        $record->update($data);
+        \Illuminate\Support\Facades\DB::transaction(fn () => $record->update($data));
         return redirect()->route('festivos.index', ['empresa_id' => $record->empresa_id, 'anio' => $record->fecha->format('Y')])
             ->with('status', 'El festivo empresarial se actualizó correctamente.');
     }
@@ -110,7 +110,7 @@ class FestivoEmpresaController extends Controller
         $record = FestivoEmpresa::query()->whereIn('empresa_id', $this->companyIdsFor($request))->findOrFail($festivo);
         $empresaId = $record->empresa_id;
         $year = $record->fecha->format('Y');
-        $record->delete();
+        \Illuminate\Support\Facades\DB::transaction(fn () => $record->delete());
         return redirect()->route('festivos.index', ['empresa_id' => $empresaId, 'anio' => $year])
             ->with('status', 'El festivo empresarial se eliminó correctamente.');
     }

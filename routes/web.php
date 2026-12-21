@@ -171,6 +171,12 @@ Route::middleware(['auth', EnsureActiveLinkedPersonal::class])->group(function (
     Route::post('/home/vacaciones/preview', [VacacionesController::class, 'preview'])->name('vacaciones.preview');
     Route::post('/home/vacaciones', [VacacionesController::class, 'store'])->name('vacaciones.store');
     Route::delete('/home/vacaciones/{vacacion}', [VacacionesController::class, 'cancel'])->whereNumber('vacacion')->name('vacaciones.cancel');
+    Route::prefix('/home/justificaciones')->name('justificaciones.')->controller(\App\Http\Controllers\JustificacionesController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/{evento}', 'show')->whereNumber('evento')->name('show');
+        Route::post('/{evento}', 'resolver')->whereNumber('evento')->middleware('throttle:30,1')->name('resolver');
+        Route::get('/{evento}/archivo/{archivo}', 'archivo')->whereNumber(['evento', 'archivo'])->name('archivo');
+    });
     Route::prefix('/home/horas-extras')->name('horas-extras.')->controller(HorasExtrasController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/agregar', 'create')->name('create');

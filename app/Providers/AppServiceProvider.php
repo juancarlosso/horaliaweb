@@ -26,6 +26,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        \App\Services\Justificaciones\Cambios::registrar();
+
         RateLimiter::for('checador-pin', function (Request $request) {
             $sessionKey = hash('sha256', (string) $request->header('X-Checador-Token'));
 

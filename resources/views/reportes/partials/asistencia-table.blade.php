@@ -9,7 +9,10 @@
             $exitPhotoUrl = $record->fotoSalidaUrl();
         @endphp
         <tr>
-            <td><div class="report-employee"><strong>{{ $employee?->nombre ?? '—' }}</strong><small>{{ $employee?->empresa?->nombre ?? '—' }}</small></div></td>
+            <td><div class="report-employee"><strong>{{ $employee?->nombre ?? '—' }}</strong><small>{{ $employee?->empresa?->nombre ?? '—' }}</small>
+                @foreach($record->clasificaciones ?? [] as $item)
+                    <small class="text-wrap">{{ \App\Services\Justificaciones\Clasificacion::texto($item) }}</small>
+                @endforeach</div></td>
             <td>{{ $record->fecha?->format('d/m/Y') ?? '—' }}</td>
             <td>{{ ($record->modalidad ?? 'PRESENCIAL') === 'HOME_OFFICE' ? 'Home Office' : 'Presencial' }}</td>
             <td>{{ $record->llegada?->format('H:i') ?? '—' }}</td>

@@ -296,6 +296,7 @@ class PersonalController extends Controller
                 ]);
                 $empleado->horarios()->delete();
                 $this->syncWorkSchedules($empleado, $data['laborados'], $data['horarios'], $data['modalidades'] ?? [], $data['trabaja_festivos'] ?? [], (int) $data['empresa_id']);
+                app(\App\Services\Justificaciones\Vigencias::class)->persona($empleado->id, 'edicion');
             });
         } catch (Throwable $exception) {
             $this->deletePhoto($newPhotoPath);
@@ -436,6 +437,7 @@ class PersonalController extends Controller
             }
 
             $lockedEmployee->forceFill(['activo' => false, 'fecha_baja' => now()])->save();
+            app(\App\Services\Justificaciones\Vigencias::class)->persona($lockedEmployee->id, 'baja');
             foreach ($usuarios as $usuario) {
                 $usuario->forceFill(['remember_token' => Str::random(60)])->save();
                 if (config('session.driver') === 'database' && \Illuminate\Support\Facades\Schema::hasTable('sessions')) {

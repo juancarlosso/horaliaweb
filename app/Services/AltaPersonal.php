@@ -58,6 +58,7 @@ final class AltaPersonal
                 ]);
             }
 
+            app(\App\Services\Justificaciones\Vigencias::class)->persona($personal->id, 'alta');
             return $personal;
         });
     }

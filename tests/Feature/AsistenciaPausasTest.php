@@ -171,7 +171,7 @@ class AsistenciaPausasTest extends TestCase
             'activated_at' => now(), 'expires_at' => now()->addDay(), 'duracion_dias' => 1,
         ]);
         $this->travelTo('2026-10-19 15:00:00 UTC');
-        $this->openAttendance($personal, '2026-10-19');
+        $attendance = $this->openAttendance($personal, '2026-10-19');
         $headers = ['X-Checador-Token' => $token];
 
         $verified = $this->withHeaders($headers)->postJson(route('checador.pauses.verify-pin'), ['pin' => $personal->pin]);
@@ -181,7 +181,7 @@ class AsistenciaPausasTest extends TestCase
         $this->withHeaders($headers)->postJson(route('checador.pauses.start'), [
             'pin' => $personal->pin, 'proof' => $proof, 'tipo' => 'sanitario',
         ])->assertOk()->assertJsonPath('type', 'SANITARIO');
-        $this->assertDatabaseHas('asistencia_pausas', ['asistencia_id' => 1, 'tipo' => 'sanitario', 'fin' => null]);
+        $this->assertDatabaseHas('asistencia_pausas', ['asistencia_id' => $attendance->id, 'tipo' => 'sanitario', 'fin' => null]);
 
         $active = $this->withHeaders($headers)->postJson(route('checador.pauses.verify-pin'), ['pin' => $personal->pin]);
         $active->assertOk()->assertJsonPath('active_pause.tipo', 'SANITARIO');
@@ -190,7 +190,7 @@ class AsistenciaPausasTest extends TestCase
         ])->assertOk()->assertJsonPath('message', 'Pausa de SANITARIO finalizada correctamente.');
 
         $this->assertDatabaseHas('checador_sesiones', ['id' => $session->id]);
-        $this->assertDatabaseHas('asistencia_pausas', ['asistencia_id' => 1, 'tipo' => 'sanitario', 'fin' => '2026-10-19 09:00:00']);
+        $this->assertDatabaseHas('asistencia_pausas', ['asistencia_id' => $attendance->id, 'tipo' => 'sanitario', 'fin' => '2026-10-19 09:00:00']);
     }
 
     public function test_report_calculates_pause_and_productive_time_and_modal_obeys_company_scope(): void

@@ -62,11 +62,17 @@
                         <td>{{ $record->minutos_salida_temprano ? $record->minutos_salida_temprano . ' min' : '0 min' }}</td>
                         <td>{{ $record->rango_salida ?? '—' }}</td>
                         <td>
+                            @foreach($record->clasificaciones ?? [] as $item)
+                                <div class="text-wrap">{{ \App\Services\Justificaciones\Clasificacion::texto($item) }}</div>
+                            @endforeach
                             @if($outOfRange)<span class="department-detail-status is-alert">Fuera de rango</span>
-                            @elseif($record->minutos_tarde > 0)<span class="department-detail-status is-pending">Llegada tarde</span>
+                            @endif
+                            @if(!$outOfRange && empty($record->clasificaciones))
+                            @if($record->minutos_tarde > 0)<span class="department-detail-status is-pending">Llegada tarde</span>
                             @elseif($record->minutos_salida_temprano > 0)<span class="department-detail-status is-pending">Salida anticipada</span>
                             @elseif(!$record->salida)<span class="department-detail-status is-pending">Sin salida</span>
                             @else<span class="department-detail-status is-good">Completa</span>@endif
+                            @endif
                         </td>
                     </tr>
                 @endforeach

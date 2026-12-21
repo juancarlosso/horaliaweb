@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Justificaciones\Clasificacion;
 use App\Models\Asistencia;
 use App\Models\AsistenciaPausa;
 use App\Models\Departamento;
@@ -44,7 +45,10 @@ class ReporteAsistenciasSnapshot
             ->where('fecha', '<', $reporte->hasta->addDay()->toDateString())
             ->lazyByIdDesc(300);
 
+        $permitido = Clasificacion::autorizado($reporte->empresa_id, $reporte->user_id);
         foreach ($records->chunk(250) as $batch) {
+            $batch = collect($batch->all());
+            Clasificacion::asistencias($batch, $reporte->empresa_id, $permitido);
             $rows = [];
             foreach ($batch as $record) {
                 $personal = $record->personal;
@@ -53,6 +57,14 @@ class ReporteAsistenciasSnapshot
                     $departamentos[$departamentoId ?? 0] = $this->resumenDepartamento($departamentoId, $personal?->departamento?->nombre ?? 'Sin departamento');
                 }
 
+                foreach ($record->clasificaciones as $item) {
+                    $label = $item['etiqueta'];
+                    $totales['clasificaciones'][$label] = ($totales['clasificaciones'][$label] ?? 0) + 1;
+                    if ($porDepartamento) {
+                        $id = $departamentoId ?? 0;
+                        $departamentos[$id]['clasificaciones'][$label] = ($departamentos[$id]['clasificaciones'][$label] ?? 0) + 1;
+                    }
+                }
                 $indicadores = $this->indicadores($record);
                 foreach ($indicadores as $key => $value) {
                     $totales[$key] += $value;
@@ -118,6 +130,7 @@ class ReporteAsistenciasSnapshot
         }
         $datos = [
             'asistencia' => $asistencia,
+            'clasificaciones' => $record->clasificaciones,
             'personal' => $personal ? ['nombre' => $personal->nombre, 'codigo' => $personal->codigo] : null,
         ];
 
@@ -136,7 +149,7 @@ class ReporteAsistenciasSnapshot
     {
         return mb_strtolower(implode(' ', [
             $record->personal?->nombre, $record->personal?->codigo, $record->personal?->empresa?->nombre,
-            $record->fecha->format('d/m/Y'), $record->modalidad === 'HOME_OFFICE' ? 'Home Office' : 'Presencial',
+            implode(' ', array_column($record->clasificaciones, 'etiqueta')), $record->fecha->format('d/m/Y'), $record->modalidad === 'HOME_OFFICE' ? 'Home Office' : 'Presencial',
             ...array_values($record->only(['fecha', 'llegada', 'salida', 'rango_entrada', 'rango_salida', 'distancia_entrada_metros', 'distancia_salida_metros', 'minutos_tarde', 'minutos_salida_temprano'])),
         ]));
     }
@@ -146,6 +159,7 @@ class ReporteAsistenciasSnapshot
         $record = (new Asistencia)->newFromBuilder($datos['asistencia']);
         $personal = $datos['personal'] === null ? null : (new Personal)->newFromBuilder($datos['personal']);
         $record->setRelation('personal', $personal);
+        $record->setRelation('clasificaciones', $datos['clasificaciones'] ?? []);
         if (array_key_exists('departamento', $datos)) {
             $personal?->setRelation('departamento', $datos['departamento'] === null ? null : new Departamento(['nombre' => $datos['departamento']]));
 

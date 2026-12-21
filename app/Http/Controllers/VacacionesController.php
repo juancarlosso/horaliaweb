@@ -89,7 +89,7 @@ class VacacionesController extends Controller
         $record = Vacacion::query()->whereIn('empresa_id', $this->companyIdsFor($request, true))->findOrFail($vacacion);
         $this->authorizeManageableCompany($request, (int)$record->empresa_id);
         if ($record->estado === 'registrado') {
-            $record->update(['estado' => 'cancelado', 'cancelado_por_user_id' => $request->user()->id, 'cancelado_en' => now()]);
+            \Illuminate\Support\Facades\DB::transaction(fn () => $record->update(['estado' => 'cancelado', 'cancelado_por_user_id' => $request->user()->id, 'cancelado_en' => now()]));
         }
         return back()->with('success', 'El periodo vacacional fue cancelado.');
     }

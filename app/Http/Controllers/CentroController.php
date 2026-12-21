@@ -94,7 +94,7 @@ class CentroController extends Controller
             ->findOrFail($centro);
         $data = $this->validatedData($request);
         $this->authorizeManageableCompany($request, (int) $data['empresa_id']);
-        $record->update($data);
+        \Illuminate\Support\Facades\DB::transaction(fn () => $record->update($data));
 
         return redirect()->route('centros.index', ['empresa_id' => $record->empresa_id])
             ->with('status', 'El centro de trabajo se actualizó correctamente.');
@@ -113,7 +113,13 @@ class CentroController extends Controller
         }
 
         try {
-            $record->delete();
+            \Illuminate\Support\Facades\DB::transaction(function () use ($record) {
+                $ids = \App\Models\Personal::where('centro_id', $record->id)->pluck('id');
+                $record->delete();
+                app(\App\Services\Justificaciones\Vigencias::class)->capturar(
+                    \App\Models\Personal::whereKey($ids->all()), 'centro_eliminado'
+                );
+            });
         } catch (QueryException $exception) {
             // The FK remains the final guard if an attendance is added after the pre-check.
             if (! $this->hasAttendanceHistory($record->id) || ! in_array($exception->getCode(), ['23000', '23503'], true)) {

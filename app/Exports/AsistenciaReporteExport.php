@@ -2,6 +2,7 @@
 
 namespace App\Exports;
 
+use App\Services\Justificaciones\Clasificacion;
 use App\Models\Asistencia;
 use App\Models\Empresa;
 use App\Support\DatosFiscalesReporte;
@@ -14,7 +15,7 @@ class AsistenciaReporteExport extends ReporteExcelExport
     private const HEADINGS = [
         'Empresa', 'Personal', 'Fecha', 'Modalidad', 'Hr. entrada', 'Entrada', 'Retardo (min)', 'Rango entrada', 'Distancia entrada (m)',
         'Hr. salida', 'Salida', 'Salida temprana (min)', 'Rango salida', 'Distancia salida (m)', 'Latitud entrada',
-        'Longitud entrada', 'Latitud salida', 'Longitud salida', 'Tiempo de pausas', 'Tiempo productivo',
+        'Longitud entrada', 'Latitud salida', 'Longitud salida', 'Tiempo de pausas', 'Tiempo productivo', 'Irregularidades',
     ];
 
     public function generate(Builder $query, Empresa $company, string $startDate, string $endDate): string
@@ -68,7 +69,7 @@ class AsistenciaReporteExport extends ReporteExcelExport
         $xml->writeAttribute('defaultRowHeight', '18');
         $xml->endElement();
         $xml->startElement('cols');
-        foreach ([28, 30, 14, 16, 12, 12, 16, 18, 20, 12, 12, 22, 18, 20, 18, 18, 18, 18, 20, 20] as $index => $width) {
+        foreach ([28, 30, 14, 16, 12, 12, 16, 18, 20, 12, 12, 22, 18, 20, 18, 18, 18, 18, 20, 20, 65] as $index => $width) {
             $xml->startElement('col');
             $xml->writeAttribute('min', (string) ($index + 1));
             $xml->writeAttribute('max', (string) ($index + 1));
@@ -118,13 +119,14 @@ class AsistenciaReporteExport extends ReporteExcelExport
                 $record->longitud_salida,
                 Asistencia::formatoDuracion($record->tiempoPausasMinutos()),
                 Asistencia::formatoDuracion($record->tiempoProductivoMinutos()),
+                Clasificacion::detalle($record),
             ];
             $this->writeRow($xml, $rowNumber++, array_map(fn ($value) => [$value, 0], $values));
         }
 
         $xml->endElement();
         $xml->startElement('autoFilter');
-        $xml->writeAttribute('ref', 'A7:T'.max(7, $rowNumber - 1));
+        $xml->writeAttribute('ref', 'A7:U'.max(7, $rowNumber - 1));
         $xml->endElement();
         $xml->startElement('mergeCells');
         $xml->writeAttribute('count', (string) count($headerRows));
@@ -170,6 +172,7 @@ class AsistenciaReporteExport extends ReporteExcelExport
                 break;
             }
 
+            Clasificacion::asistencias($records, $records->first()->empresa_id);
             yield from $records;
             $lastRecord = $records->last();
         } while ($records->count() === 500);

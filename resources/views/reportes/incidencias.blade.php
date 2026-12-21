@@ -33,7 +33,7 @@
                             <div class="ir-type" style="--incidence-color: {{ $typeColors[$type] }}">
                                 <label>
                                     <input type="checkbox" name="tipos[]" value="{{ $type }}" @checked(in_array($type, (array) old('tipos', $selectedTypes), true))>
-                                    <span>{{ $labels[$type] }}</span>
+                                    <span>{{ $type === 'salidas_pendientes' ? 'Omisión de Salida / Salida Pendiente' : $labels[$type] }}</span>
                                 </label>
                                 <button class="ir-info" type="button" aria-label="Información sobre {{ $labels[$type] }}" data-bs-toggle="popover" data-bs-placement="top" data-bs-content="{{ $descriptions[$type] }}">
                                     <i class="{{ config('constantes.tipo_iconos') }} fa-circle-info" aria-hidden="true"></i>

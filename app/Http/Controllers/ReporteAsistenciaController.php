@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\Justificaciones\Clasificacion;
 use App\Http\Controllers\Concerns\ManagesGeneratedReports;
 use App\Exports\AsistenciaReporteExport;
 use App\Models\Asistencia;
@@ -79,6 +80,7 @@ class ReporteAsistenciaController extends Controller
                     'late' => (int) $summary->late,
                     'outOfRange' => (int) $summary->out_of_range,
                     'withoutExit' => (int) $summary->without_exit,
+                    'clasificaciones' => Clasificacion::totales($selectedCompanyId, $startDate, $endDate),
                 ];
             }
             $unfilteredTotal = $summary['total'] ?? $query->count();
@@ -108,6 +110,7 @@ class ReporteAsistenciaController extends Controller
             }
             $total = $search === '' ? $unfilteredTotal : $query->count();
             $attendance = $query->paginate($perPage, total: $total)->withQueryString();
+            Clasificacion::asistencias($attendance->getCollection(), $selectedCompanyId);
 
             if ($fragment) {
                 $table = view('reportes.partials.asistencia-table', compact(
@@ -199,6 +202,7 @@ class ReporteAsistenciaController extends Controller
             if ((int) $withoutDepartment->total > 0) {
                 $departments->push($withoutDepartment);
             }
+            Clasificacion::departamentos($departments, $selectedCompanyId, $startDate, $endDate);
         }
 
         return view('reportes.departamento', [
@@ -274,6 +278,8 @@ class ReporteAsistenciaController extends Controller
         $records = $query->orderByDesc('asistencias.fecha')->orderByDesc('asistencias.created_at')->orderByDesc('asistencias.id')
             ->paginate(config('constantes.itemsPorPagina'))
             ->withQueryString();
+
+        Clasificacion::asistencias($records->getCollection(), $companyId);
 
         return view('reportes.departamento-detalle', [
             'navigation' => DashboardController::navigation(),

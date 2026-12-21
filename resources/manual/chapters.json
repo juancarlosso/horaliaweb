@@ -30,7 +30,7 @@
       },
       {
         "type": "paragraph",
-        "text": "La guía incluye administración de festivos, pausas, vacaciones, incapacidades, reportes, documentos compartidos y personales, Mi Perfil y configuración de asistencia por ubicación."
+        "text": "La guía incluye administración de festivos, pausas, vacaciones, incapacidades, reportes, documentos compartidos y personales, Mi Perfil y configuración de asistencia por ubicación y gestión de justificaciones."
       },
       {
         "type": "heading",
@@ -1632,8 +1632,159 @@
     ]
   },
   {
-    "id": "12-todo-listo-para-comenzar",
+    "id": "22-justificaciones",
     "number": "22",
+    "title": "Justificaciones",
+    "blocks": [
+      {
+        "type": "paragraph",
+        "text": "Justificaciones permite al administrador de empresa revisar irregularidades detectadas automáticamente y registrar una decisión con su motivo. Las marcas de asistencia se conservan tal como fueron registradas."
+      },
+      {
+        "type": "heading",
+        "text": "Acceso y consulta"
+      },
+      {
+        "type": "paragraph",
+        "text": "Abre Operación → Justificaciones. El menú está disponible para administradores de empresa con control total sobre al menos una empresa. Solo podrás consultar y resolver eventos de las empresas que administras."
+      },
+      {
+        "type": "step",
+        "text": "Selecciona la empresa, el centro de trabajo, el departamento y el empleado que deseas consultar. Puedes dejar los filtros en Todos.",
+        "number": 1
+      },
+      {
+        "type": "step",
+        "text": "Elige el tipo de irregularidad, el estado, la vigencia y las fechas. Al abrir la pantalla se muestran las pendientes vigentes del mes actual hasta hoy.",
+        "number": 2
+      },
+      {
+        "type": "step",
+        "text": "Pulsa Filtrar para actualizar el listado. Usa Limpiar para recuperar los valores iniciales.",
+        "number": 3
+      },
+      {
+        "type": "step",
+        "text": "Consulta los indicadores de vigentes, pendientes, justificadas y no justificadas. El desglose conserva los demás filtros aunque selecciones un estado.",
+        "number": 4
+      },
+      {
+        "type": "heading",
+        "text": "Irregularidades disponibles"
+      },
+      {
+        "type": "bullet",
+        "text": "Falta. No existe una entrada registrada para la jornada al cumplirse el plazo de cierre."
+      },
+      {
+        "type": "bullet",
+        "text": "Retardo. La entrada registra minutos de retraso después de la tolerancia."
+      },
+      {
+        "type": "bullet",
+        "text": "Salida anticipada. La salida registra minutos antes del fin programado."
+      },
+      {
+        "type": "bullet",
+        "text": "Omisión de salida. Existe entrada y falta la salida al cumplirse el plazo de cierre. Una entrada sin salida no se clasifica como falta."
+      },
+      {
+        "type": "bullet",
+        "text": "Fuera de rango de entrada o de salida. Se utiliza el resultado de ubicación guardado por el checador para cada marca. Home Office conserva su exención de ubicación."
+      },
+      {
+        "type": "callout",
+        "text": "Los tipos originales conservan su fecha de activación. Fuera de rango utiliza un corte independiente y solo considera marcas con instante UTC igual o posterior a ese corte. Las correcciones de marcas anteriores no generan nuevos eventos de ubicación.",
+        "kind": "important"
+      },
+      {
+        "type": "heading",
+        "text": "Resolver una irregularidad"
+      },
+      {
+        "type": "step",
+        "text": "En el listado, pulsa Resolver en una irregularidad pendiente. Revisa la jornada, la evidencia y el detalle disponible.",
+        "number": 1
+      },
+      {
+        "type": "step",
+        "text": "Escribe el motivo obligatorio de la decisión. Si vas a justificar, puedes adjuntar hasta tres comprobantes en PDF, JPG, PNG o WEBP dentro del límite indicado en pantalla.",
+        "number": 2
+      },
+      {
+        "type": "step",
+        "text": "Pulsa Justificar o Marcar como no justificada y confirma la acción. La decisión y su responsable se registran en el historial.",
+        "number": 3
+      },
+      {
+        "type": "paragraph",
+        "text": "Los estados son Pendiente, Justificada y No justificada. Para revisar una decisión existente, abre Consultar."
+      },
+      {
+        "type": "heading",
+        "text": "Resolver entrada y salida fuera de rango juntas"
+      },
+      {
+        "type": "paragraph",
+        "text": "Cuando ambos eventos de la misma asistencia siguen pendientes, el detalle permite incluir el segundo evento. La irregularidad desde la que abriste el detalle aparece seleccionada inicialmente."
+      },
+      {
+        "type": "step",
+        "text": "En Irregularidades a resolver, marca la opción para incluir la otra checada. Revisa las fechas y horas de ambas.",
+        "number": 1
+      },
+      {
+        "type": "step",
+        "text": "Escribe un motivo. Al incluir ambos eventos se aplica el mismo motivo a las dos irregularidades. Si justificas, los comprobantes adjuntos se comparten entre ambas.",
+        "number": 2
+      },
+      {
+        "type": "step",
+        "text": "Justifica ambas o decláralas no justificadas y confirma. Cada evento conserva su historial individual. Deja desmarcada la opción adicional para resolver únicamente el evento inicial.",
+        "number": 3
+      },
+      {
+        "type": "image",
+        "src": "justificaciones-selector-rangos.png",
+        "alt": "Selector de irregularidades a resolver con la entrada seleccionada inicialmente y la salida incluida."
+      },
+      {
+        "type": "heading",
+        "text": "Revocar y consultar el historial"
+      },
+      {
+        "type": "step",
+        "text": "Abre Consultar en la irregularidad resuelta que deseas revocar.",
+        "number": 1
+      },
+      {
+        "type": "step",
+        "text": "Escribe el motivo de revocación y confirma. El evento vuelve a pendiente. Si se resolvieron dos eventos juntos, puedes revocar cualquiera de ellos individualmente.",
+        "number": 2
+      },
+      {
+        "type": "step",
+        "text": "En Historial consulta la fecha local, el responsable, la acción, los estados y el motivo. Abre los comprobantes disponibles desde el expediente autorizado.",
+        "number": 3
+      },
+      {
+        "type": "heading",
+        "text": "Reportes de incidencias"
+      },
+      {
+        "type": "paragraph",
+        "text": "Abre Reporte de incidencias, selecciona empresa, periodo y tipos de incidencia. Los eventos de ubicación aparecen como Fuera de rango de entrada o Fuera de rango de salida, con su clasificación cuando existe una resolución. Los motivos autorizados se incluyen en los reportes nuevos y en Excel."
+      },
+      {
+        "type": "callout",
+        "text": "Los reportes previamente generados conservan sus resultados. Genera un reporte nuevo para consultar una decisión posterior. Las justificaciones mantienen intactas las checadas originales.",
+        "kind": "recomendacion"
+      }
+    ]
+  },
+  {
+    "id": "12-todo-listo-para-comenzar",
+    "number": "23",
     "title": "¡Todo listo para comenzar!",
     "blocks": [
       {

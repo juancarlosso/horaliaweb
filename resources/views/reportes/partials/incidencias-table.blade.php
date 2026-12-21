@@ -10,7 +10,7 @@
                     <td>{{ \Carbon\Carbon::parse($row['fecha'])->format('d/m/Y') }}</td>
                     <td>{{ $row['empleado'] }}</td>
                     <td>{{ $row['codigo'] ?: '-' }}</td>
-                    <td>{{ $labels[$row['tipo']] }}</td>
+                    <td>{{ isset($row['etiqueta']) ? \App\Services\Justificaciones\Clasificacion::texto($row) : $labels[$row['tipo']] }}</td>
                     <td>{{ $row['detalle'] }}</td>
                 </tr>
             @endforeach

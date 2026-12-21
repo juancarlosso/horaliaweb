@@ -39,7 +39,11 @@
             @foreach($departments as $department)
                 @php($departmentDetailFilters = ($department->id ? ['departamento_id' => $department->id] : ['sin_departamento' => 1]))
                 <tr>
-                    <td class="department-report-name">{{ $department->nombre }}</td>
+                    <td class="department-report-name">{{ $department->nombre }}
+                        @foreach($department->clasificaciones ?? [] as $label=>$count)
+                            <small class="d-block">{{ $label }} · {{ $count }}</small>
+                        @endforeach
+                    </td>
                     <td><a class="department-report-count-link" href="{{ $detailUrl($departmentDetailFilters + ['tipo' => 'total']) }}">{{ $department->total }}</a></td>
                     <td><a class="department-report-count-link" href="{{ $detailUrl($departmentDetailFilters + ['tipo' => 'late']) }}">{{ $department->late }}</a></td>
                     <td><a class="department-report-count-link" href="{{ $detailUrl($departmentDetailFilters + ['tipo' => 'early_departure']) }}">{{ $department->early_departure }}</a></td>

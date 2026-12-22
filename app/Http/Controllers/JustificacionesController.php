@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\ManagesCompanyCatalogs;
 use App\Services\DocumentosPrivadosService;
 use App\Services\Justificaciones\Detector;
 use App\Services\Justificaciones\Resoluciones;
@@ -12,13 +13,12 @@ use Illuminate\Validation\Rule;
 
 class JustificacionesController extends Controller
 {
+    use ManagesCompanyCatalogs;
+
     private function empresas(Request $r)
     {
-        abort_unless((int) $r->user()->profile === 2, 403);
-        $empresas = $r->user()->empresas()
-            ->wherePivot('control_total', true)
-            ->orderBy('nombre')
-            ->get(['empresas.id', 'empresas.nombre', 'empresas.razon_social']);
+        abort_unless(in_array((int) $r->user()->profile, [1, 2], true), 403);
+        $empresas = $this->companiesFor($r, true);
         foreach ($empresas as $e) {
             $e->nombre ??= $e->razon_social;
         }

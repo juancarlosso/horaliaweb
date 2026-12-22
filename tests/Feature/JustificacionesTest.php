@@ -158,7 +158,7 @@ class JustificacionesTest extends TestCase
         $this->assertDatabaseHas('asistencia_irregularidades', ['estado' => 'pendiente']);
         $this->assertDatabaseCount('justificacion_historial', 5);
         $this->assertDatabaseCount('asistencias', 0);
-        foreach ([1, 3, 2] as $profile) {
+        foreach ([3, 2] as $profile) {
             $user = User::factory()->create(compact('profile'));
             if ($profile === 2) {
                 [$other] = $this->employee('1');
@@ -169,6 +169,60 @@ class JustificacionesTest extends TestCase
                 $this->get($link)->assertStatus($profile === 2 ? 404 : 403);
             }
             $this->post($url, $ok)->assertStatus($profile === 2 ? 404 : 403);
+        }
+    }
+
+    public function test_permisos_de_perfil_uno_y_control_total_por_empresa(): void
+    {
+        Storage::fake('wasabi');
+        [$empresa] = $this->base();
+        [$otra] = $this->employee('1@2');
+        $this->fecha('21 19:02');
+        $this->cron();
+        $evento = DB::table('asistencia_irregularidades')->where('empresa_id', $empresa->id)->value('id');
+        $this->assertNotNull($evento);
+        $url = route('justificaciones.show', $evento);
+        $indice = route('justificaciones.index');
+
+        $super = User::factory()->create(['profile' => 1]);
+        $this->actingAs($super);
+        $this->assertArrayHasKey('justificaciones', \App\Http\Controllers\DashboardController::navigation());
+        $this->get($indice)->assertOk()->assertViewHas('empresas', fn ($empresas) =>
+            $empresas->pluck('id')->contains($empresa->id) && $empresas->pluck('id')->contains($otra->id));
+        $this->get($url)->assertOk()->assertSee('Justificar')->assertSee('Historial');
+        $pdf = UploadedFile::fake()->createWithContent('archivo.pdf', "%PDF-1.4\n%%EOF");
+        $this->post($url, ['accion' => 'justificada', 'motivo' => 'Permiso', 'comprobantes' => [$pdf]])
+            ->assertSessionHasNoErrors();
+        $resolucion = DB::table('justificaciones')->where('irregularidad_id', $evento)->value('id');
+        $archivo = DB::table('justificacion_comprobantes')->where('justificacion_id', $resolucion)->value('id');
+        $this->assertNotNull($archivo);
+        $file = route('justificaciones.archivo', [$evento, $archivo]);
+        $this->get($url)->assertOk()->assertSee('Permiso')->assertSee('Revocar resolución');
+        $this->get($file)->assertOk()->assertDownload('archivo.pdf');
+        $this->post($url, ['accion' => 'revocar', 'motivo' => 'Revisión', 'resolucion_id' => $resolucion])
+            ->assertSessionHasNoErrors();
+        $this->post($url, ['accion' => 'no_justificada', 'motivo' => 'Sin evidencia'])->assertSessionHasNoErrors();
+
+        $limitado = User::factory()->create(['profile' => 2]);
+        $limitado->empresas()->attach($empresa->id, ['control_total' => false]);
+        $limitado->empresas()->attach($otra->id, ['control_total' => true]);
+        $this->actingAs($limitado);
+        $this->assertArrayHasKey('justificaciones', \App\Http\Controllers\DashboardController::navigation());
+        $this->get($indice)->assertOk()->assertViewHas('empresas', fn ($empresas) =>
+            $empresas->count() === 1 && (int) $empresas->first()->id === (int) $otra->id);
+        $this->get($url)->assertNotFound();
+        $this->get($file)->assertNotFound();
+        $this->post($url, ['accion' => 'revocar', 'motivo' => 'Cambio'])->assertNotFound();
+
+        foreach ([2, 3] as $perfil) {
+            $sinAcceso = User::factory()->create(['profile' => $perfil]);
+            $sinAcceso->empresas()->attach($empresa->id, ['control_total' => false]);
+            $this->actingAs($sinAcceso);
+            $this->assertArrayNotHasKey('justificaciones', \App\Http\Controllers\DashboardController::navigation());
+            $this->get($indice)->assertForbidden();
+            $this->get($url)->assertForbidden();
+            $this->get($file)->assertForbidden();
+            $this->post($url, ['accion' => 'justificada', 'motivo' => 'Prueba'])->assertForbidden();
         }
     }
 

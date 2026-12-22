@@ -51,7 +51,8 @@ class DashboardController extends Controller
         if (! $user || ! in_array((int) $user->profile, [1, 2], true)) unset($sections['incapacidades'], $sections['horas-extras']);
         if (! $user || ! in_array((int) $user->profile, [1, 2], true)) unset($sections['reportes-incidencias'], $sections['reportes-horas-trabajadas']);
 
-        if ((int) $user?->profile !== 2 || !$user->empresas()->wherePivot('control_total', true)->exists()) {
+        if (! $user || ! in_array((int) $user->profile, [1, 2], true)
+            || ((int) $user->profile === 2 && ! $user->empresas()->wherePivot('control_total', true)->exists())) {
             unset($sections['justificaciones']);
         }
 

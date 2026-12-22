@@ -48,7 +48,9 @@ class Resoluciones
                         ->where('id', $seleccionado->id)
                         ->lockForUpdate()
                         ->firstOrFail();
-                    abort_unless((int) $actor->profile === 2 && $actor->empresas()->whereKey($row->empresa_id)->wherePivot('control_total', true)->exists(), 403);
+                    $perfil = (int) $actor->profile;
+                    abort_unless($perfil === 1 || ($perfil === 2 && $actor->empresas()
+                        ->whereKey($row->empresa_id)->wherePivot('control_total', true)->exists()), 403);
                     $revoca = $accion === 'revocar';
                     $transicionValida = $revoca ? $row->estado !== 'pendiente' : $row->estado === 'pendiente';
                     if (! $row->vigente || ! $transicionValida || $seleccionado->evidencia !== $row->evidencia) {

@@ -77,6 +77,10 @@ class SifeiTimbradoService
                 'detalle' => $diagnostic,
             ]);
 
+            if (in_array($providerCode, ['CFDI40148', '40148'], true)) {
+                throw new SifeiStampException('SIFEI rechazó la factura porque el código postal fiscal del receptor no coincide con el registrado ante el SAT. Verifica el código postal en su Constancia de Situación Fiscal y corrige los datos de la empresa antes de volver a intentar.', false, $exception);
+            }
+
             if (in_array($providerCode, ['CFDI40145', '40145'], true)
                 || (is_string($providerError) && str_starts_with(mb_strtolower(trim($providerError), 'UTF-8'),
                     'el campo nombre del receptor, debe pertenecer al nombre asociado al rfc'))) {

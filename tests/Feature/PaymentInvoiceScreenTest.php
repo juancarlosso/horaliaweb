@@ -173,6 +173,44 @@ class PaymentInvoiceScreenTest extends TestCase
         ]);
     }
 
+    #[RunInSeparateProcess]
+    #[PreserveGlobalState(false)]
+    public function test_invoice_screen_shows_the_confirmed_receiver_postal_code_rejection(): void
+    {
+        [$administrator, , $payment] = $this->eligiblePayment();
+        config([
+            'services.sifei.usuario' => 'test-user',
+            'services.sifei.password' => 'test-password',
+            'services.sifei.id_equipo' => 'test-equipment',
+            'services.sifei.modo' => 'pruebas',
+            'services.sifei.url_timbrar' => 'https://devcfdi.sifei.com.mx:8443/SIFEI33/SIFEI?wsdl',
+        ]);
+        $xml = '<cfdi:Comprobante xmlns:cfdi="http://www.sat.gob.mx/cfd/4" Serie="H" Folio="1001" Sello="sello-de-prueba"><cfdi:Receptor Rfc="AAA010101AAA" Nombre="RECEPTOR DE PRUEBA" DomicilioFiscalReceptor="01234" RegimenFiscalReceptor="601" UsoCFDI="G03"/></cfdi:Comprobante>';
+        $this->mock(Cfdi40XmlBuilder::class)->shouldReceive('build')->once()->andReturn($xml);
+        Mockery::mock('overload:' . SifeiSoapClient::class)->shouldReceive('getCFDI')->once()->andThrow(
+            new SoapFault('S:Server', 'SifeiException', null, (object) [
+                'SifeiException' => (object) [
+                    'codigo' => 'CFDI40148',
+                    'error' => 'El código postal registrado en DomicilioFiscalReceptor, no coincide con el registrado en el SAT',
+                ],
+            ]),
+        );
+
+        $this->actingAs($administrator)->followingRedirects()
+            ->post(route('payment-history.invoice.store', $payment->id), [
+                'uso_cfdi' => 'G03',
+                'forma_pago_sat' => '04',
+                'correo_facturacion' => 'facturacion@example.com',
+            ])->assertOk()->assertSee('SIFEI rechazó la factura porque el código postal fiscal del receptor no coincide');
+
+        $this->assertDatabaseHas('facturas', [
+            'intento_pago_id' => $payment->id,
+            'estado' => 'rechazada',
+            'codigo_error' => 'SIFEI_RECHAZADA',
+            'uuid' => null,
+        ]);
+    }
+
     private function eligiblePayment(): array
     {
         $administrator = User::factory()->create(['profile' => 2]);

@@ -3,6 +3,7 @@
 @section('content')
 <style>
     .payment-detail-grid { padding:1.25rem; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:1.1rem; }
+    .payment-detail-grid > div { min-width:0; overflow-wrap:anywhere; }
     .payment-method-field { grid-column:2 / -1; }
     .payment-method-field.is-successful { grid-column:3 / -1; }
     .payment-reason-field { grid-column:2 / 5; }

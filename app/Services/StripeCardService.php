@@ -251,7 +251,7 @@ class StripeCardService
         return [
             'outcome' => 'failed',
             'message' => $description,
-            'code' => $errorCode ?? $declineCode,
+            'code' => $declineCode ?? $errorCode,
             'decline_code' => $declineCode,
             'error_type' => $error['type'] ?? null,
             'http_status' => $response->status(),

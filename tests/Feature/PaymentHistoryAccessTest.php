@@ -112,6 +112,19 @@ class PaymentHistoryAccessTest extends TestCase
             ->assertDontSee('HRL-I33333');
     }
 
+    public function test_failed_payment_displays_the_specific_decline_reason(): void
+    {
+        $administrator = User::factory()->create(['profile' => 2]);
+        $company = $this->company('HHH010101HHH', 'Empresa rechazo');
+        $administrator->empresas()->attach($company->id, ['control_total' => true]);
+        $payment = $this->payment($company, null, 'decline-test-key', 'fallido');
+        $payment->update(['codigo_respuesta' => 'insufficient_funds']);
+
+        $this->actingAs($administrator)->get('/home/pagos/' . $payment->id)
+            ->assertOk()
+            ->assertSee('La tarjeta no tiene fondos suficientes.');
+    }
+
     public function test_default_date_range_is_month_start_through_today(): void
     {
         $this->travelTo(now()->setDate(2026, 10, 8)->setTime(12, 0));

@@ -265,6 +265,7 @@ class PaymentHistoryController extends Controller
             'expired_card' => 'La tarjeta está vencida.',
             'incorrect_cvc', 'invalid_cvc' => 'El banco no pudo validar la tarjeta.',
             'processing_error' => 'El banco no pudo procesar el cobro.',
+            'authentication_required' => 'El banco solicita una confirmación adicional para completar el pago.',
             'no_saved_cards' => 'No había tarjetas disponibles para procesar el cobro.',
             default => 'El proveedor no pudo completar el cobro. Revisa el método de pago o contacta a tu banco.',
         };
